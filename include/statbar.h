@@ -33,6 +33,7 @@ extern void init_glyphs(void);
 extern char clock_string[26];
 
 extern void get_clock(void);
+extern void normalize_clock_interval(const struct timespec *now, struct timespec *next);
 
 /* Battery */
 extern char battery_string[11];

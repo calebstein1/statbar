@@ -271,7 +271,7 @@ main(void)
 	/* Init components */
 	read_config(&clock_interval, &battery_interval, &mail_interval);
 	(void)clock_gettime(CLOCK_BOOTTIME, &now);
-	timespecadd(&now, &clock_interval, &clocks[CLOCK_CLOCK]);
+	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
 	timespecadd(&now, &battery_interval, &clocks[BATTERY_CLOCK]);
 	timespecadd(&now, &weather_interval, &clocks[WEATHER_CLOCK]);
 	timespecadd(&now, &mail_interval, &clocks[MAIL_CLOCK]);
