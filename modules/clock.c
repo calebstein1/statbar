@@ -9,11 +9,14 @@ void
 get_clock(void)
 {
 	time_t current_time;
-	char *nline;
+	struct tm loc_time;
 
 	current_time = time(NULL);
-	if (ctime_r(&current_time, clock_string) == NULL) return;
+	if (localtime_r(&current_time, &loc_time) == NULL)
+	{
+		logerr("localtime_r");
 
-	nline = strchr(clock_string, '\n');
-	if (nline) *nline = '\0';
+		return;
+	}
+	(void)strftime(clock_string, sizeof(clock_string), "%F %l:%M %p", &loc_time);
 }

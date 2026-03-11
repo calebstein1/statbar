@@ -235,7 +235,7 @@ main(void)
 	struct timespec clocks[CLOCKS_COUNT];
 	struct timespec *next_event;
 	struct timespec next_interval;
-	struct timespec clock_interval = { .tv_sec = 1 };
+	struct timespec clock_interval = { .tv_sec = 60 };
 	struct timespec battery_interval = { .tv_sec = 5 };
 	struct timespec weather_interval = { .tv_sec = 3600 };
 	struct timespec mail_interval = { .tv_sec = 30 };
