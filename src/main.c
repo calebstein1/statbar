@@ -28,9 +28,8 @@ enum clocks_e
 };
 
 static volatile sig_atomic_t should_quit = 0;
-static volatile sig_atomic_t reload_requested = 0;
+static volatile sig_atomic_t reload_mail = 0;
 static volatile sig_atomic_t reload_battery = 0;
-static volatile sig_atomic_t reload_weather = 0;
 static bool weather_loc_valid = false;
 static bool mail_path_valid = false;
 
@@ -59,8 +58,6 @@ read_config(
 	int val;
 	int i = 0;
 	size_t n = 0;
-
-	reload_requested = 0;
 
 	uid = getuid();
 	pw = getpwuid(uid);
@@ -193,13 +190,10 @@ sig_handler(int sig)
 			should_quit = 1;
 			break;
 		case SIGUSR1:
-			reload_requested = 1;
+			reload_mail = 1;
 			break;
 		case SIGUSR2:
 			reload_battery = 1;
-			break;
-		case SIGWINCH:
-			reload_weather = 1;
 			break;
 	}
 }
@@ -217,7 +211,6 @@ install_signal_handlers(void)
 	if (sigaction(SIGINT, &sa, NULL) == -1) logerr("sigaction");
 	if (sigaction(SIGUSR1, &sa, NULL) == -1) logerr("sigaction");
 	if (sigaction(SIGUSR2, &sa, NULL) == -1) logerr("sigaction");
-	if (sigaction(SIGWINCH, &sa, NULL) == -1) logerr("sigaction");
 }
 
 int
@@ -304,7 +297,6 @@ main(void)
 	weather_pfd->events = POLLIN;
 	while (!should_quit)
 	{
-		if (reload_requested) read_config(&clock_interval, &battery_interval, &mail_interval);
 		if (mail_path_valid == false)
 			close_mail();
 
@@ -362,17 +354,17 @@ main(void)
 		}
 
 		/* Weather */
-		if (weather_pfd && weather_loc_valid && (reload_weather || timespeccmp(&now, &clocks[WEATHER_CLOCK], >=)))
+		if (weather_loc_valid && weather_pfd && timespeccmp(&now, &clocks[WEATHER_CLOCK], >=))
 		{
-			reload_weather = 0;
 			get_weather();
 			while (timespeccmp(&now, &clocks[WEATHER_CLOCK], >=))
 				timespecadd(&clocks[WEATHER_CLOCK], &weather_interval, &clocks[WEATHER_CLOCK]);
 		}
 
 		/* Mail */
-		if (mail_path_valid && timespeccmp(&now, &clocks[MAIL_CLOCK], >=))
+		if (mail_path_valid && (reload_mail || timespeccmp(&now, &clocks[MAIL_CLOCK], >=)))
 		{
+			reload_mail = 0;
 			mail_path_valid = get_mail();
 			dirty = true;
 			while (timespeccmp(&now, &clocks[MAIL_CLOCK], >=))
