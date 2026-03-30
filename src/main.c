@@ -23,7 +23,6 @@ enum clocks_e
 	CLOCK_CLOCK,
 	BATTERY_CLOCK,
 	WEATHER_CLOCK,
-	MAIL_CLOCK,
 	CLOCKS_COUNT
 };
 
@@ -40,9 +39,8 @@ int weather_pipe[2];
 void
 read_config(
 	struct timespec *clock_interval,
-	struct timespec *battery_interval,
-	struct timespec *mail_interval)
-{
+	struct timespec *battery_interval
+){
 	char *config_full_path;
 	char *path_sep;
 	time_t clock_ms;
@@ -154,11 +152,6 @@ read_config(
 			battery_interval->tv_sec = val / 1000;
 			battery_interval->tv_nsec = (val % 1000) * 1000000;
 		}
-		else if (strncmp(line, "mail interval", strlen("mail interval")) == 0)
-		{
-			mail_interval->tv_sec = val / 1000;
-			mail_interval->tv_nsec = (val % 1000) * 1000000;
-		}
 		else
 		{
 			goto read_err;
@@ -231,7 +224,6 @@ main(void)
 	struct timespec clock_interval = { .tv_sec = 60 };
 	struct timespec battery_interval = { .tv_sec = 5 };
 	struct timespec weather_interval = { .tv_sec = 3600 };
-	struct timespec mail_interval = { .tv_sec = 30 };
 	struct pollfd *pfd;
 	int nfds = 0;
 	int i;
@@ -262,12 +254,11 @@ main(void)
 	root = DefaultRootWindow(display);
 
 	/* Init components */
-	read_config(&clock_interval, &battery_interval, &mail_interval);
+	read_config(&clock_interval, &battery_interval);
 	(void)clock_gettime(CLOCK_BOOTTIME, &now);
 	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
 	timespecadd(&now, &battery_interval, &clocks[BATTERY_CLOCK]);
 	timespecadd(&now, &weather_interval, &clocks[WEATHER_CLOCK]);
-	timespecadd(&now, &mail_interval, &clocks[MAIL_CLOCK]);
 	if (pipe(weather_pipe) != 0)
 	{
 		logerr("pipe");
@@ -335,6 +326,14 @@ main(void)
 		}
 		(void)clock_gettime(CLOCK_BOOTTIME, &now);
 
+		/* Mail */
+		if (mail_path_valid && reload_mail)
+		{
+			reload_mail = 0;
+			mail_path_valid = get_mail();
+			dirty = true;
+		}
+
 		/* Clock */
 		if (timespeccmp(&now, &clocks[CLOCK_CLOCK], >=))
 		{
@@ -359,16 +358,6 @@ main(void)
 			get_weather();
 			while (timespeccmp(&now, &clocks[WEATHER_CLOCK], >=))
 				timespecadd(&clocks[WEATHER_CLOCK], &weather_interval, &clocks[WEATHER_CLOCK]);
-		}
-
-		/* Mail */
-		if (mail_path_valid && (reload_mail || timespeccmp(&now, &clocks[MAIL_CLOCK], >=)))
-		{
-			reload_mail = 0;
-			mail_path_valid = get_mail();
-			dirty = true;
-			while (timespeccmp(&now, &clocks[MAIL_CLOCK], >=))
-				timespecadd(&clocks[MAIL_CLOCK], &mail_interval, &clocks[MAIL_CLOCK]);
 		}
 
 		if (dirty)
