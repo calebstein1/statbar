@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <fcntl.h>
 #include <poll.h>
 #include <pwd.h>
 #include <signal.h>
@@ -35,6 +36,88 @@ static bool mail_path_valid = false;
 FILE *logfile;
 bool logfile_open = false;
 int weather_pipe[2];
+
+void
+write_pid(void)
+{
+	char *pid_file_full_path;
+	char *path_sep;
+	uid_t uid;
+	struct passwd *pw;
+	int mkdir_ret;
+	int pid_fd;
+	char *pid;
+	ssize_t pid_len;
+
+	uid = getuid();
+	pw = getpwuid(uid);
+
+	if (pw == NULL)
+	{
+		logerr("getpwuid");
+
+		return;
+	}
+
+	if (asprintf(&pid_file_full_path, "%s/.local/state/statbar.pid", pw->pw_dir) == -1)
+	{
+		logerr("asprintf");
+
+		return;
+	}
+	path_sep = pid_file_full_path + 1;
+	path_sep = strchr(path_sep, '/');
+	while (path_sep)
+	{
+		*path_sep = '\0';
+		mkdir_ret = mkdir(pid_file_full_path, 0700);
+		if (mkdir_ret != 0 && errno != EEXIST)
+		{
+			logerr("mkdir");
+			free(pid_file_full_path);
+
+			return;
+		}
+		*path_sep = '/';
+		path_sep++;
+		path_sep = strchr(path_sep, '/');
+	}
+	pid_fd = open(pid_file_full_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (pid_fd == -1)
+	{
+		logerr("open");
+		free(pid_file_full_path);
+
+		return;
+	}
+
+	free(pid_file_full_path);
+	pid_len = asprintf(&pid, "%ld", (long)getpid());
+	if (pid_len == -1)
+	{
+		logerr("asprintf");
+
+		return;
+	}
+	if (ftruncate(pid_fd, pid_len) == -1)
+	{
+		logerr("ftruncate");
+		free(pid);
+
+		return;
+	}
+
+	if (write(pid_fd, pid, pid_len) == -1)
+	{
+		logerr("write");
+		free(pid);
+
+		return;
+	}
+
+	free(pid);
+	(void)close(pid_fd);
+}
 
 void
 read_config(
@@ -228,6 +311,7 @@ main(void)
 	int nfds = 0;
 	int i;
 
+	write_pid();
 	logfile = fopen(".statbar.log", "w+");
 	if (logfile == NULL)
 	{
