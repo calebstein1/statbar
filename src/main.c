@@ -28,6 +28,7 @@ enum clocks_e
 };
 
 static volatile sig_atomic_t should_quit = 0;
+static volatile sig_atomic_t reload_config = 0;
 static volatile sig_atomic_t reload_mail = 0;
 static volatile sig_atomic_t reload_battery = 0;
 static bool weather_loc_valid = false;
@@ -139,6 +140,9 @@ read_config(
 	int val;
 	int i = 0;
 	size_t n = 0;
+
+	if (logfile_open)
+		fputs("Reading config\n", logfile);
 
 	uid = getuid();
 	pw = getpwuid(uid);
@@ -265,6 +269,9 @@ sig_handler(int sig)
 		case SIGINT:
 			should_quit = 1;
 			break;
+		case SIGHUP:
+			reload_config = 1;
+			break;
 		case SIGUSR1:
 			reload_mail = 1;
 			break;
@@ -285,6 +292,7 @@ install_signal_handlers(void)
 
 	if (sigaction(SIGTERM, &sa, NULL) == -1) logerr("sigaction");
 	if (sigaction(SIGINT, &sa, NULL) == -1) logerr("sigaction");
+	if (sigaction(SIGHUP, &sa, NULL) == -1) logerr("sigaction");
 	if (sigaction(SIGUSR1, &sa, NULL) == -1) logerr("sigaction");
 	if (sigaction(SIGUSR2, &sa, NULL) == -1) logerr("sigaction");
 }
@@ -311,7 +319,6 @@ main(void)
 	int nfds = 0;
 	int i;
 
-	write_pid();
 	logfile = fopen(".statbar.log", "w+");
 	if (logfile == NULL)
 	{
@@ -323,6 +330,7 @@ main(void)
 		(void)setvbuf(logfile, NULL, _IOLBF, 0);
 		logfile_open = true;
 	}
+	write_pid();
 
 	if (display == NULL)
 	{
@@ -372,6 +380,11 @@ main(void)
 	weather_pfd->events = POLLIN;
 	while (!should_quit)
 	{
+		if (reload_config)
+		{
+			read_config(&clock_interval, &battery_interval);
+			reload_config = 0;
+		}
 		if (mail_path_valid == false)
 			close_mail();
 
