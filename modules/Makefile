@@ -1,5 +1,5 @@
 LIB=	statbar_modules
-SRCS=	clock.c battery.c volume.c weather.c mail.c
+SRCS=	clock.c battery.c volume.c cputemp.c weather.c mail.c
 MAN=
 
 CFLAGS += -I../include -I/usr/local/include

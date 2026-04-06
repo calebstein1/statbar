@@ -11,6 +11,7 @@ char battery_mid_glyph[5];
 char plug_glyph[5];
 char battery_low_glyph[5];
 char unknown_glyph[5];
+char cpu_glyph[5];
 
 void
 init_glyphs(void)
@@ -24,6 +25,7 @@ init_glyphs(void)
 	UChar32 plug_cp = 0xf492;
 	UChar32 batt_low_cp = 0xf243;
 	UChar32 unknown_cp = 0xeb32;
+	UChar32 cpu_cp = 0xf4bc;
 	int32_t i = 0;
 
 	U8_APPEND_UNSAFE(mail_glyph, i, mail_cp);
@@ -43,4 +45,6 @@ init_glyphs(void)
 	U8_APPEND_UNSAFE(battery_low_glyph, i, batt_low_cp);
 	i = 0;
 	U8_APPEND_UNSAFE(unknown_glyph, i, unknown_cp);
+	i = 0;
+	U8_APPEND_UNSAFE(cpu_glyph, i, cpu_cp);
 }

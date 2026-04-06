@@ -26,6 +26,7 @@ extern char battery_mid_glyph[5];
 extern char plug_glyph[5];
 extern char battery_low_glyph[5];
 extern char unknown_glyph[5];
+extern char cpu_glyph[5];
 
 extern void init_glyphs(void);
 
@@ -64,4 +65,9 @@ extern int weather_pipe[2];
 extern void get_weather(void);
 extern char **get_weather_location_ptr(void);
 extern void close_weather(void);
+
+/* CPU Temp */
+extern char cputemp_string[13];
+
+extern void get_cputemp(void);
 
