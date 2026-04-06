@@ -24,6 +24,7 @@ enum clocks_e
 	CLOCK_CLOCK,
 	BATTERY_CLOCK,
 	CPUTEMP_CLOCK,
+	FANSPEED_CLOCK,
 	WEATHER_CLOCK,
 	CLOCKS_COUNT
 };
@@ -125,7 +126,8 @@ void
 read_config(
 	struct timespec *clock_interval,
 	struct timespec *battery_interval,
-	struct timespec *cputemp_interval
+	struct timespec *cputemp_interval,
+	struct timespec *fanspeed_interval
 ){
 	char *config_full_path;
 	char *path_sep;
@@ -247,6 +249,11 @@ read_config(
 			cputemp_interval->tv_sec = val / 1000;
 			cputemp_interval->tv_nsec = (val % 1000) * 1000000;
 		}
+		else if (strncmp(line, "fanspeed interval", strlen("fanspeed interval")) == 0)
+		{
+			fanspeed_interval->tv_sec = val / 1000;
+			fanspeed_interval->tv_nsec = (val % 1000) * 1000000;
+		}
 		else
 		{
 			goto read_err;
@@ -323,6 +330,7 @@ main(void)
 	struct timespec clock_interval = { .tv_sec = 60 };
 	struct timespec battery_interval = { .tv_sec = 5 };
 	struct timespec cputemp_interval = { .tv_sec = 2 };
+	struct timespec fanspeed_interval = { .tv_sec = 3 };
 	struct timespec weather_interval = { .tv_sec = 3600 };
 	struct pollfd *pfd;
 	int nfds = 0;
@@ -355,11 +363,12 @@ main(void)
 	root = DefaultRootWindow(display);
 
 	/* Init components */
-	read_config(&clock_interval, &battery_interval, &cputemp_interval);
+	read_config(&clock_interval, &battery_interval, &cputemp_interval, &fanspeed_interval);
 	(void)clock_gettime(CLOCK_BOOTTIME, &now);
 	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
 	timespecadd(&now, &battery_interval, &clocks[BATTERY_CLOCK]);
 	timespecadd(&now, &cputemp_interval, &clocks[CPUTEMP_CLOCK]);
+	timespecadd(&now, &fanspeed_interval, &clocks[FANSPEED_CLOCK]);
 	timespecadd(&now, &weather_interval, &clocks[WEATHER_CLOCK]);
 	if (pipe(weather_pipe) != 0)
 	{
@@ -371,6 +380,7 @@ main(void)
 	apm_open = init_battery();
 	hdl_open = init_volume(&nfds);
 	get_cputemp();
+	get_fanspeed();
 	if (weather_loc_valid) nfds++;
 
 	pfd = malloc(nfds * sizeof(struct pollfd));
@@ -393,7 +403,7 @@ main(void)
 	{
 		if (reload_config)
 		{
-			read_config(&clock_interval, &battery_interval, &cputemp_interval);
+			read_config(&clock_interval, &battery_interval, &cputemp_interval, &fanspeed_interval);
 			reload_config = 0;
 		}
 		if (mail_path_valid == false)
@@ -467,7 +477,16 @@ main(void)
 			get_cputemp();
 			dirty = true;
 			while (timespeccmp(&now, &clocks[CPUTEMP_CLOCK], >=))
-				timespecadd(&clocks[CPUTEMP_CLOCK], &battery_interval, &clocks[CPUTEMP_CLOCK]);
+				timespecadd(&clocks[CPUTEMP_CLOCK], &cputemp_interval, &clocks[CPUTEMP_CLOCK]);
+		}
+
+		/* Fan Speed */
+		if (timespeccmp(&now, &clocks[FANSPEED_CLOCK], >=))
+		{
+			get_fanspeed();
+			dirty = true;
+			while (timespeccmp(&now, &clocks[FANSPEED_CLOCK], >=))
+				timespecadd(&clocks[FANSPEED_CLOCK], &fanspeed_interval, &clocks[FANSPEED_CLOCK]);
 		}
 
 		/* Weather */
@@ -480,9 +499,10 @@ main(void)
 
 		if (dirty)
 		{
-			(void)snprintf(statbar_text, MAX_STATBAR_LEN, "%s | %s | %s | %s | %s | %s",
+			(void)snprintf(statbar_text, MAX_STATBAR_LEN, "%s | %s | %s | %s | %s | %s | %s",
 				mail_string,
 				weather_string,
+				fanspeed_string,
 				cputemp_string,
 				volume_string,
 				battery_string,

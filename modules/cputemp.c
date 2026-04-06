@@ -19,7 +19,7 @@ get_cputemp(void)
 
 	mib[0] = CTL_HW;
 	mib[1] = HW_SENSORS;
-	mib[2] = 0;
+	mib[2] = 0; /* This should be discovered dynamically rather than hardcoded */
 	mib[3] = SENSOR_TEMP;
 	mib[4] = 0;
 
