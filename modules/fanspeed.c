@@ -7,7 +7,7 @@
 
 #include "statbar.h"
 
-char fanspeed_string[15];
+char fanspeed_string[16];
 
 void
 get_fanspeed(void)
@@ -28,6 +28,6 @@ get_fanspeed(void)
 	else
 		rpm = s.value;
 
-	(void)snprintf(fanspeed_string, 14, "%s  %d RPM", fan_glyph, rpm);
+	(void)snprintf(fanspeed_string, 16, "%s  %5d RPM", fan_glyph, rpm);
 }
 

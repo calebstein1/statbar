@@ -53,12 +53,12 @@ extern void process_volume_events(struct pollfd *pfd, bool *hdl_open);
 extern void close_volume(void);
 
 /* CPU Temp */
-extern char cputemp_string[13];
+extern char cputemp_string[14];
 
 extern void get_cputemp(void);
 
 /* Fan Speed */
-extern char fanspeed_string[15];
+extern char fanspeed_string[16];
 
 extern void get_fanspeed(void);
 
