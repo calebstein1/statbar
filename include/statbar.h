@@ -9,10 +9,11 @@
 	{ \
 		if (logfile_open) \
 			(void)fprintf(logfile, "%s: %s\n", msg, strerror(errno)); \
-		else \
+		else if (!daemon_mode) \
 			perror(msg); \
 	} while (0)
 
+extern bool daemon_mode;
 extern FILE *logfile;
 extern bool logfile_open;
 

@@ -36,6 +36,7 @@ static volatile sig_atomic_t reload_battery = 0;
 static bool weather_loc_valid = false;
 static bool mail_path_valid = false;
 
+bool daemon_mode = false;
 FILE *logfile;
 bool logfile_open = false;
 int weather_pipe[2];
@@ -120,6 +121,43 @@ write_pid(void)
 
 	free(pid);
 	(void)close(pid_fd);
+}
+
+void
+create_log(void)
+{
+	char *log_file_full_path;
+	uid_t uid;
+	struct passwd *pw;
+
+	uid = getuid();
+	pw = getpwuid(uid);
+
+	if (pw == NULL)
+	{
+		logerr("getpwuid");
+
+		return;
+	}
+
+	if (asprintf(&log_file_full_path, "%s/.statbar.log", pw->pw_dir) == -1)
+	{
+		logerr("asprintf");
+
+		return;
+	}
+	logfile = fopen(log_file_full_path, "w+");
+	free(log_file_full_path);
+	if (logfile == NULL)
+	{
+		perror("fopen");
+	}
+	else
+	{
+		(void)fputs("Welcome to statbar\n", logfile);
+		(void)setvbuf(logfile, NULL, _IOLBF, 0);
+		logfile_open = true;
+	}
 }
 
 void
@@ -313,7 +351,7 @@ install_signal_handlers(void)
 }
 
 int
-main(void)
+main(int argc, char *argv[])
 {
 	Display *display = XOpenDisplay(NULL);
 	Window root;
@@ -336,17 +374,12 @@ main(void)
 	int nfds = 0;
 	int i;
 
-	logfile = fopen(".statbar.log", "w+");
-	if (logfile == NULL)
+	if (argc > 1 && strcmp(argv[1], "-d") == 0)
 	{
-		perror("fopen");
+		daemon_mode = 1;
+		(void)daemon(0, 0);
 	}
-	else
-	{
-		(void)fputs("Welcome to statbar\n", logfile);
-		(void)setvbuf(logfile, NULL, _IOLBF, 0);
-		logfile_open = true;
-	}
+	create_log();
 	write_pid();
 
 	if (display == NULL)
