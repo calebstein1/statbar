@@ -20,7 +20,7 @@ init_battery(void)
 	if (fd < 0)
 	{
 		logerr("battery: open");
-		(void)strcpy(battery_string, unknown_glyph);
+		(void)strcpy(battery_string, UNKNOWN);
 
 		return false;
 	}
@@ -33,26 +33,26 @@ void
 get_battery()
 {
 	struct apm_power_info pinfo;
-	char *pstate;
+	char pstate[5];
 
 	if (ioctl(fd, APM_IOC_GETPOWER, &pinfo) < 0)
 	{
 		perror("battery: ioctl");
-		strcpy(battery_string, unknown_glyph);
+		(void)strcpy(battery_string, UNKNOWN);
 
 		return;
 	}
 
 	if (pinfo.ac_state == APM_AC_ON)
-		pstate = plug_glyph;
+		(void)strcpy(pstate, BATTAC);
 	else if (pinfo.battery_state == APM_BATT_LOW)
-		pstate = battery_mid_glyph;
+		(void)strcpy(pstate, BATTMID);
 	else if (pinfo.battery_state == APM_BATT_CRITICAL)
-		pstate = battery_low_glyph;
+		(void)strcpy(pstate, BATTLOW);
 	else if (pinfo.ac_state == APM_AC_UNKNOWN || pinfo.battery_state == APM_BATT_UNKNOWN)
-		pstate = unknown_glyph;
+		(void)strcpy(pstate, UNKNOWN);
 	else
-		pstate = battery_glyph;
+		(void)strcpy(pstate, BATT);
 
 	(void)snprintf(battery_string, 11, "%s  %3d%%", pstate, pinfo.battery_life);
 }

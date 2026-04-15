@@ -28,6 +28,6 @@ get_cputemp(void)
 	else
 		temp_c = (s.value - 273150000) / 1000000;
 
-	(void)snprintf(cputemp_string, 14, "%s  %3ld°C", cpu_glyph, temp_c);
+	(void)snprintf(cputemp_string, 14, "%s  %3ld°C", CPUTEMP, temp_c);
 }
 

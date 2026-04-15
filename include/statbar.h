@@ -17,19 +17,17 @@ extern FILE *logfile;
 extern bool logfile_open;
 
 /* Glyphs */
-extern char mail_glyph[5];
-extern char volume_glyph[5];
-extern char volume_low_glyph[5];
-extern char volume_off_glyph[5];
-extern char battery_glyph[5];
-extern char battery_mid_glyph[5];
-extern char plug_glyph[5];
-extern char battery_low_glyph[5];
-extern char unknown_glyph[5];
-extern char cpu_glyph[5];
-extern char fan_glyph[5];
-
-extern void init_glyphs(void);
+#define MAIL "\ueb1c"
+#define VOL "\uf028"
+#define VOLLOW "\uf027"
+#define VOLMUTE "\uf026"
+#define BATT "\uf241"
+#define BATTMID "\uf242"
+#define BATTLOW "\uf243"
+#define BATTAC "\uf492"
+#define UNKNOWN "\ueb32"
+#define CPUTEMP "\uf4bc"
+#define FANSPEED "\uefa7"
 
 /* Clock */
 extern char clock_string[26];

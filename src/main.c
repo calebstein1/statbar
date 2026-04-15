@@ -357,7 +357,6 @@ main(void)
 		return 1;
 	}
 	install_signal_handlers();
-	init_glyphs();
 
 	statbar_text[0] = '\0';
 	root = DefaultRootWindow(display);

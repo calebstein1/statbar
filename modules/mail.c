@@ -38,7 +38,7 @@ get_mail(void)
 			(strcmp(dp->d_name, ".") != 0
 			&& strcmp(dp->d_name, "..") != 0)) break;
 	}
-	(void)snprintf(mail_string, 4, "%s", dp ? mail_glyph : " ");
+	(void)snprintf(mail_string, 4, "%s", dp ? MAIL : " ");
 	(void)closedir(dir);
 
 	return true;

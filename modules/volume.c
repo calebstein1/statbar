@@ -14,17 +14,17 @@ static struct sioctl_hdl *hdl;
 void
 onval(void *arg, unsigned int addr, unsigned int val)
 {
-	char *vglyph;
+	char vglyph[5];
 
 	(void)arg;
 	(void)addr;
 
 	if (val == 0)
-		vglyph = volume_off_glyph;
+		(void)strcpy(vglyph, VOLMUTE);
 	else if (val < 128)
-		vglyph = volume_low_glyph;
+		(void)strcpy(vglyph, VOLLOW);
 	else
-		vglyph = volume_glyph;
+		(void)strcpy(vglyph, VOL);
 
 	(void)snprintf(volume_string, 11, "%s  %3d%%", vglyph, val * 100 / 255);
 }
@@ -33,16 +33,16 @@ void
 ondesc(void *arg, struct sioctl_desc *desc, int val)
 {
 	static bool did_init = false;
-	char *vglyph;
+	char vglyph[5];
 
 	(void)arg;
 
 	if (val == 0)
-		vglyph = volume_off_glyph;
+		(void)strcpy(vglyph, VOLMUTE);
 	else if (val < 128)
-		vglyph = volume_low_glyph;
+		(void)strcpy(vglyph, VOLLOW);
 	else
-		vglyph = volume_glyph;
+		(void)strcpy(vglyph, VOL);
 
 	if (!did_init && desc != NULL && strcmp(desc->func, "level") == 0)
 	{
@@ -58,7 +58,7 @@ init_volume(int *nfds)
 	if (hdl == NULL)
 	{
 		(void)fputs("Could not open sndio\n", logfile_open ? logfile : stderr);
-		(void)strcpy(volume_string, unknown_glyph);
+		(void)strcpy(volume_string, UNKNOWN);
 
 		return false;
 	}
