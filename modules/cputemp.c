@@ -24,7 +24,7 @@ get_cputemp(void)
 	mib[4] = 0;
 
 	if (sysctl(mib, 5, &s, &s_len, NULL, 0) == -1)
-		logerr("sysctl");
+		perror("sysctl");
 	else
 		temp_c = (s.value - 273150000) / 1000000;
 

@@ -19,7 +19,7 @@ init_battery(void)
 	fd = open("/dev/apm", O_RDONLY);
 	if (fd < 0)
 	{
-		logerr("battery: open");
+		perror("battery: open");
 		(void)strcpy(battery_string, UNKNOWN);
 
 		return false;

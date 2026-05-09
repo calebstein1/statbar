@@ -38,8 +38,7 @@ write_callback(char *ptr, size_t size, size_t nmemb, void *userdata)
 	d_len = strlen(ptr);
 	if (d_len >= 47)
 	{
-		if (logfile_open)
-			(void)fprintf(logfile, "weather: too much data from server, got %lu, maximum is 47\n", d_len);
+		(void)fprintf(stderr, "weather: too much data from server, got %lu, maximum is 47\n", d_len);
 
 		return 0;
 	}
@@ -63,13 +62,13 @@ weather_thread(void *arg)
 
 	if (asprintf(&wttr_url, "https://wttr.in/%s?format=1&u", weather_location) == -1)
 	{
-		logerr("weather: asprintf");
+		perror("asprintf");
 
 		return NULL;
 	}
 	if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
 	{
-		(void)fprintf(logfile_open ? logfile : stderr, "Failed to init libcurl\n");
+		(void)fprintf(stderr, "Failed to init libcurl\n");
 
 		return NULL;
 	}
@@ -77,7 +76,7 @@ weather_thread(void *arg)
 	curl = curl_easy_init();
 	if (!curl)
 	{
-		(void)fputs("weather: failed to init libcurl\n", logfile);
+		(void)fputs("weather: failed to init libcurl\n", stderr);
 		weather_string[0] = '\0';
 
 		return NULL;
@@ -90,7 +89,7 @@ weather_thread(void *arg)
 		curle = curl_easy_perform(curl);
 		if (curle != CURLE_OK)
 		{
-			if (logfile_open) (void)fprintf(logfile, "weather request failed: %s\n", err_buff);
+			(void)fprintf(stderr, "weather request failed: %s\n", err_buff);
 			(void)sleep(1);
 		}
 		else
@@ -103,7 +102,7 @@ weather_thread(void *arg)
 	curl_easy_cleanup(curl);
 	curl_global_cleanup();
 	free(wttr_url);
-	if (logfile_open) (void)fputs("Destroying weather thread\n", logfile);
+	(void)puts("Destroying weather thread");
 
 	return NULL;
 }
@@ -111,10 +110,10 @@ weather_thread(void *arg)
 void
 get_weather(void)
 {
-	if (logfile_open) (void)fputs("Creating weather thread\n", logfile);
+	(void)puts("Creating weather thread");
 	if (pthread_create(&weather_pthread, NULL, weather_thread, NULL) != 0)
 	{
-		logerr("weather: pthread_create");
+		perror("pthread_create");
 
 		return;
 	}

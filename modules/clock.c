@@ -1,4 +1,3 @@
-#include <string.h>
 #include <time.h>
 
 #include "statbar.h"
@@ -14,7 +13,7 @@ get_clock(void)
 	current_time = time(NULL);
 	if (localtime_r(&current_time, &loc_time) == NULL)
 	{
-		logerr("localtime_r");
+		perror("localtime_r");
 
 		return;
 	}
@@ -30,7 +29,7 @@ normalize_clock_interval(const struct timespec *now, struct timespec *next)
 	current_time = time(NULL);
 	if (localtime_r(&current_time, &loc_time) == NULL)
 	{
-		logerr("localtime_r");
+		perror("localtime_r");
 		next->tv_sec = now->tv_sec + 60;
 		next->tv_nsec = now->tv_nsec;
 

@@ -4,19 +4,6 @@
 
 #include <poll.h>
 
-#define logerr(msg) \
-	do \
-	{ \
-		if (logfile_open) \
-			(void)fprintf(logfile, "%s: %s\n", msg, strerror(errno)); \
-		else if (!daemon_mode) \
-			perror(msg); \
-	} while (0)
-
-extern bool daemon_mode;
-extern FILE *logfile;
-extern bool logfile_open;
-
 /* Glyphs */
 #define MAIL "\ueb1c"
 #define VOL "\uf028"

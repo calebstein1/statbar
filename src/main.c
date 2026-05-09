@@ -36,9 +36,6 @@ static volatile sig_atomic_t reload_battery = 0;
 static bool weather_loc_valid = false;
 static bool mail_path_valid = false;
 
-bool daemon_mode = false;
-FILE *logfile;
-bool logfile_open = false;
 int weather_pipe[2];
 
 void
@@ -58,14 +55,14 @@ write_pid(void)
 
 	if (pw == NULL)
 	{
-		logerr("getpwuid");
+		perror("getpwuid");
 
 		return;
 	}
 
 	if (asprintf(&pid_file_full_path, "%s/.local/state/statbar.pid", pw->pw_dir) == -1)
 	{
-		logerr("asprintf");
+		perror("asprintf");
 
 		return;
 	}
@@ -77,7 +74,7 @@ write_pid(void)
 		mkdir_ret = mkdir(pid_file_full_path, 0700);
 		if (mkdir_ret != 0 && errno != EEXIST)
 		{
-			logerr("mkdir");
+			perror("mkdir");
 			free(pid_file_full_path);
 
 			return;
@@ -89,7 +86,7 @@ write_pid(void)
 	pid_fd = open(pid_file_full_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
 	if (pid_fd == -1)
 	{
-		logerr("open");
+		perror("open");
 		free(pid_file_full_path);
 
 		return;
@@ -99,13 +96,13 @@ write_pid(void)
 	pid_len = asprintf(&pid, "%ld", (long)getpid());
 	if (pid_len == -1)
 	{
-		logerr("asprintf");
+		perror("asprintf");
 
 		return;
 	}
 	if (ftruncate(pid_fd, pid_len) == -1)
 	{
-		logerr("ftruncate");
+		perror("ftruncate");
 		free(pid);
 
 		return;
@@ -113,7 +110,7 @@ write_pid(void)
 
 	if (write(pid_fd, pid, pid_len) == -1)
 	{
-		logerr("write");
+		perror("write");
 		free(pid);
 
 		return;
@@ -121,43 +118,6 @@ write_pid(void)
 
 	free(pid);
 	(void)close(pid_fd);
-}
-
-void
-create_log(void)
-{
-	char *log_file_full_path;
-	uid_t uid;
-	struct passwd *pw;
-
-	uid = getuid();
-	pw = getpwuid(uid);
-
-	if (pw == NULL)
-	{
-		logerr("getpwuid");
-
-		return;
-	}
-
-	if (asprintf(&log_file_full_path, "%s/.statbar.log", pw->pw_dir) == -1)
-	{
-		logerr("asprintf");
-
-		return;
-	}
-	logfile = fopen(log_file_full_path, "w+");
-	free(log_file_full_path);
-	if (logfile == NULL)
-	{
-		perror("fopen");
-	}
-	else
-	{
-		(void)fputs("Welcome to statbar\n", logfile);
-		(void)setvbuf(logfile, NULL, _IOLBF, 0);
-		logfile_open = true;
-	}
 }
 
 void
@@ -184,22 +144,21 @@ read_config(
 	int i = 0;
 	size_t n = 0;
 
-	if (logfile_open)
-		fputs("Reading config\n", logfile);
+	puts("Reading config...");
 
 	uid = getuid();
 	pw = getpwuid(uid);
 
 	if (pw == NULL)
 	{
-		logerr("getpwuid");
+		perror("getpwuid");
 
 		return;
 	}
 
 	if (asprintf(&config_full_path, "%s/.config/statbar/statbar.conf", pw->pw_dir) == -1)
 	{
-		logerr("asprintf");
+		perror("asprintf");
 
 		return;
 	}
@@ -211,7 +170,7 @@ read_config(
 		mkdir_ret = mkdir(config_full_path, 0700);
 		if (mkdir_ret != 0 && errno != EEXIST)
 		{
-			logerr("mkdir");
+			perror("mkdir");
 			free(config_full_path);
 
 			return;
@@ -247,7 +206,7 @@ read_config(
 			while (*delim == ' ') delim++;
 			*weather_location = strdup(delim);
 			if (*weather_location == NULL)
-				logerr("strdup");
+				perror("strdup");
 			else
 				weather_loc_valid = true;
 
@@ -259,7 +218,7 @@ read_config(
 			delim++;
 			while (*delim == ' ') delim++;
 			if (asprintf(get_mail_path_ptr(), "%s/new", delim) == -1)
-				logerr("asprintf");
+				perror("asprintf");
 			else
 				mail_path_valid = true;
 
@@ -301,7 +260,7 @@ read_config(
 		continue;
 
 	read_err:
-		(void)fprintf(logfile_open ? logfile : stderr, "Config syntax error line %d: %s\n", i, line);
+		(void)fprintf(stderr, "Config syntax error line %d: %s\n", i, line);
 		free(line);
 		(void)fclose(file);
 
@@ -309,7 +268,7 @@ read_config(
 	}
 	free(line);
 	if (ferror(file))
-		logerr("getline");
+		perror("getline");
 	(void)fclose(file);
 }
 
@@ -343,11 +302,11 @@ install_signal_handlers(void)
 	sa.sa_flags = 0;
 	(void)sigemptyset(&sa.sa_mask);
 
-	if (sigaction(SIGTERM, &sa, NULL) == -1) logerr("sigaction");
-	if (sigaction(SIGINT, &sa, NULL) == -1) logerr("sigaction");
-	if (sigaction(SIGHUP, &sa, NULL) == -1) logerr("sigaction");
-	if (sigaction(SIGUSR1, &sa, NULL) == -1) logerr("sigaction");
-	if (sigaction(SIGUSR2, &sa, NULL) == -1) logerr("sigaction");
+	if (sigaction(SIGTERM, &sa, NULL) == -1) perror("sigaction");
+	if (sigaction(SIGINT, &sa, NULL) == -1) perror("sigaction");
+	if (sigaction(SIGHUP, &sa, NULL) == -1) perror("sigaction");
+	if (sigaction(SIGUSR1, &sa, NULL) == -1) perror("sigaction");
+	if (sigaction(SIGUSR2, &sa, NULL) == -1) perror("sigaction");
 }
 
 int
@@ -374,18 +333,12 @@ main(int argc, char *argv[])
 	int nfds = 0;
 	int i;
 
-	if (argc > 1 && strcmp(argv[1], "-d") == 0)
-	{
-		daemon_mode = 1;
-		(void)daemon(0, 0);
-	}
-	create_log();
+	(void)setvbuf(stdout, NULL, _IOLBF, 0);
 	write_pid();
 
 	if (display == NULL)
 	{
-		(void)fputs("Failed to get display\n", logfile_open ? logfile : stderr);
-		if (logfile_open) fclose(logfile);
+		(void)fputs("Failed to get display\n", stderr);
 
 		return 1;
 	}
@@ -393,6 +346,7 @@ main(int argc, char *argv[])
 
 	statbar_text[0] = '\0';
 	root = DefaultRootWindow(display);
+	(void)puts("Welcome to statbar");
 
 	/* Init components */
 	read_config(&clock_interval, &battery_interval, &cputemp_interval, &fanspeed_interval);
@@ -404,7 +358,7 @@ main(int argc, char *argv[])
 	timespecadd(&now, &weather_interval, &clocks[WEATHER_CLOCK]);
 	if (pipe(weather_pipe) != 0)
 	{
-		logerr("pipe");
+		perror("pipe");
 		weather_loc_valid = false;
 	}
 
@@ -546,12 +500,11 @@ main(int argc, char *argv[])
 	}
 
 cleanup:
-	if (logfile_open) (void)fputs("Closing statbar\n", logfile);
+	(void)puts("Closing statbar");
 	if (apm_open) close_battery();
 	if (hdl_open) close_volume();
 	if (weather_loc_valid) close_weather();
 	if (mail_path_valid) close_mail(); 
-	if (logfile_open) fclose(logfile);
 	(void)XCloseDisplay(display);
 	if (weather_pfd)
 	{

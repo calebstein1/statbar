@@ -57,7 +57,7 @@ init_volume(int *nfds)
 	hdl = sioctl_open(SIO_DEVANY, SIOCTL_READ, 0);
 	if (hdl == NULL)
 	{
-		(void)fputs("Could not open sndio\n", logfile_open ? logfile : stderr);
+		(void)fputs("Could not open sndio\n", stderr);
 		(void)strcpy(volume_string, UNKNOWN);
 
 		return false;
@@ -80,7 +80,7 @@ process_volume_events(struct pollfd *pfd, bool *hdl_open)
 {
 			if (sioctl_revents(hdl, pfd) & POLLHUP)
 			{
-				(void)fputs("Lost connection to sndio\n", logfile_open ? logfile : stderr);
+				(void)fputs("Lost connection to sndio\n", stderr);
 				sioctl_close(hdl);
 				*hdl_open = false;
 			}
