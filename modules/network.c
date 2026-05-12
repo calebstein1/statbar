@@ -10,7 +10,7 @@
 
 #include "statbar.h"
 
-char network_string[5];
+char network_string[7];
 
 static char ethernet_device[IF_NAMESIZE];
 static char wifi_device[IF_NAMESIZE];
@@ -62,8 +62,8 @@ read_network_socket(int fd)
 
 		return;
 	}
-	if (strcmp(ifname, ethernet_device) == 0) (void)strcpy(network_string, ETHERNET);
-	else if (strcmp(ifname, wifi_device) == 0) (void)strcpy(network_string, WIFI);
+	if (strcmp(ifname, ethernet_device) == 0) (void)snprintf(network_string, 7, "%s  ", ETHERNET);
+	else if (strcmp(ifname, wifi_device) == 0) (void)snprintf(network_string, 7, "%s  ", WIFI);
 }
 
 void
@@ -125,8 +125,8 @@ get_initial_network_state(void)
 
 			continue;
 		}
-		if (strcmp(ifname, wifi_device) == 0) (void)strcpy(network_string, WIFI);
-		if (strcmp(ifname, ethernet_device) == 0) (void)strcpy(network_string, ETHERNET);
+		if (strcmp(ifname, wifi_device) == 0) (void)snprintf(network_string, 7, "%s  ", WIFI);
+		if (strcmp(ifname, ethernet_device) == 0) (void)snprintf(network_string, 7, "%s  ", ETHERNET);
 	}
 
 	free(buf);

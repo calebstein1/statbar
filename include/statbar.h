@@ -59,14 +59,14 @@ extern char **get_weather_location_ptr(void);
 extern void close_weather(void);
 
 /* Mail */
-extern char mail_string[5];
+extern char mail_string[7];
 
 extern bool get_mail(void);
 extern char **get_mail_path_ptr(void);
 extern void close_mail(void);
 
 /* Network */
-extern char network_string[5];
+extern char network_string[7];
 
 extern bool init_network_socket(int *fd);
 extern void read_network_socket(int fd);

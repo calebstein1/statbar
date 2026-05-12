@@ -7,7 +7,7 @@
 
 #include "statbar.h"
 
-char mail_string[5];
+char mail_string[7];
 
 static char *mail_path;
 
@@ -38,7 +38,7 @@ get_mail(void)
 			(strcmp(dp->d_name, ".") != 0
 			&& strcmp(dp->d_name, "..") != 0)) break;
 	}
-	(void)snprintf(mail_string, 4, "%s", dp ? MAIL : " ");
+	(void)snprintf(mail_string, 7, "%s  ", dp ? MAIL : "");
 	(void)closedir(dir);
 
 	return true;
