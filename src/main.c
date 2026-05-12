@@ -39,88 +39,6 @@ static bool mail_path_valid = false;
 int weather_pipe[2];
 
 void
-write_pid(void)
-{
-	char *pid_file_full_path;
-	char *path_sep;
-	uid_t uid;
-	struct passwd *pw;
-	int mkdir_ret;
-	int pid_fd;
-	char *pid;
-	ssize_t pid_len;
-
-	uid = getuid();
-	pw = getpwuid(uid);
-
-	if (pw == NULL)
-	{
-		perror("getpwuid");
-
-		return;
-	}
-
-	if (asprintf(&pid_file_full_path, "%s/.local/state/statbar.pid", pw->pw_dir) == -1)
-	{
-		perror("asprintf");
-
-		return;
-	}
-	path_sep = pid_file_full_path + 1;
-	path_sep = strchr(path_sep, '/');
-	while (path_sep)
-	{
-		*path_sep = '\0';
-		mkdir_ret = mkdir(pid_file_full_path, 0700);
-		if (mkdir_ret != 0 && errno != EEXIST)
-		{
-			perror("mkdir");
-			free(pid_file_full_path);
-
-			return;
-		}
-		*path_sep = '/';
-		path_sep++;
-		path_sep = strchr(path_sep, '/');
-	}
-	pid_fd = open(pid_file_full_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-	if (pid_fd == -1)
-	{
-		perror("open");
-		free(pid_file_full_path);
-
-		return;
-	}
-
-	free(pid_file_full_path);
-	pid_len = asprintf(&pid, "%ld", (long)getpid());
-	if (pid_len == -1)
-	{
-		perror("asprintf");
-
-		return;
-	}
-	if (ftruncate(pid_fd, pid_len) == -1)
-	{
-		perror("ftruncate");
-		free(pid);
-
-		return;
-	}
-
-	if (write(pid_fd, pid, pid_len) == -1)
-	{
-		perror("write");
-		free(pid);
-
-		return;
-	}
-
-	free(pid);
-	(void)close(pid_fd);
-}
-
-void
 read_config(
 	struct timespec *clock_interval,
 	struct timespec *battery_interval,
@@ -334,7 +252,6 @@ main(int argc, char *argv[])
 	int i;
 
 	(void)setvbuf(stdout, NULL, _IOLBF, 0);
-	write_pid();
 
 	if (display == NULL)
 	{
