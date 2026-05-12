@@ -49,6 +49,7 @@ read_network_socket(int fd)
 	if (rtm->rtm_type != RTM_IFINFO) return;
 
 	ifm = (struct if_msghdr *)buf;
+	if (ifm->ifm_index != wifi_device && ifm->ifm_index != ethernet_device) return;
 	if (!LINK_STATE_IS_UP(ifm->ifm_data.ifi_link_state))
 	{
 		network_string[0] = '\0';
@@ -105,6 +106,7 @@ get_initial_network_state(void)
 		if (rtm->rtm_type != RTM_IFINFO) continue;
 
 		ifm = (struct if_msghdr *)next;
+		if (ifm->ifm_index != wifi_device && ifm->ifm_index != ethernet_device) continue;
 		if (!LINK_STATE_IS_UP(ifm->ifm_data.ifi_link_state))
 		{
 			network_string[0] = '\0';
