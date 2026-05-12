@@ -16,6 +16,8 @@
 #define UNKNOWN "\ueb32"
 #define CPUTEMP "\uf4bc"
 #define FANSPEED "\uefa7"
+#define WIFI "\uf1eb"
+#define ETHERNET "\uef09"
 
 /* Clock */
 extern char clock_string[26];
@@ -62,4 +64,13 @@ extern char mail_string[5];
 extern bool get_mail(void);
 extern char **get_mail_path_ptr(void);
 extern void close_mail(void);
+
+/* Network */
+extern char network_string[5];
+
+extern bool init_network_socket(int *fd);
+extern void read_network_socket(int fd);
+extern void get_initial_network_state(void);
+extern void set_ethernet_device(char *dev);
+extern void set_wifi_device(char *dev);
 

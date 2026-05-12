@@ -142,6 +142,20 @@ read_config(
 
 			continue;
 		}
+		if (strncmp(line, "ethernet device", strlen("ethernet device")) == 0)
+		{
+			delim++;
+			while (*delim == ' ') delim++;
+			set_ethernet_device(delim);
+			continue;
+		}
+		if (strncmp(line, "wifi device", strlen("wifi device")) == 0)
+		{
+			delim++;
+			while (*delim == ' ') delim++;
+			set_wifi_device(delim);
+			continue;
+		}
 
 		/* 10 minute max is arbitrary */
 		delim++;
@@ -234,10 +248,12 @@ main(int argc, char *argv[])
 	Window root;
 	char statbar_text[MAX_STATBAR_LEN];
 	bool dirty = true;
+	struct pollfd *network_pfd = NULL;
 	struct pollfd *weather_pfd = NULL;
 	char wpfd_buf;
 	bool apm_open = false;
 	bool hdl_open = false;
+	bool network_open = false;
 	struct timespec now;
 	struct timespec clocks[CLOCKS_COUNT];
 	struct timespec *next_event;
@@ -248,7 +264,7 @@ main(int argc, char *argv[])
 	struct timespec fanspeed_interval = { .tv_sec = 3 };
 	struct timespec weather_interval = { .tv_sec = 3600 };
 	struct pollfd *pfd;
-	int nfds = 0;
+	int nfds = 1; /* Start with 1 to guarantee space for the network socket */
 	int i;
 
 	(void)setvbuf(stdout, NULL, _IOLBF, 0);
@@ -284,6 +300,7 @@ main(int argc, char *argv[])
 	hdl_open = init_volume(&nfds);
 	get_cputemp();
 	get_fanspeed();
+	get_initial_network_state();
 	if (weather_loc_valid) nfds++;
 
 	pfd = malloc(nfds * sizeof(struct pollfd));
@@ -292,9 +309,12 @@ main(int argc, char *argv[])
 		perror("malloc");
 		goto cleanup;
 	}
+	network_pfd = &pfd[nfds - 1];
+	network_open = init_network_socket(&network_pfd->fd);
+	network_pfd->events = POLLIN;
 	if (weather_loc_valid)
 	{
-		weather_pfd = &pfd[nfds - 1];
+		weather_pfd = &pfd[nfds - 2];
 		weather_pfd->fd = weather_pipe[0];
 		get_weather();
 	}
@@ -340,6 +360,8 @@ main(int argc, char *argv[])
 		{
 			if (hdl_open)
 				process_volume_events(pfd, &hdl_open);
+			if (network_pfd->revents & POLLIN)
+				read_network_socket(network_pfd->fd);
 			if (weather_pfd && (weather_pfd->revents & POLLIN))
 				(void)read(weather_pipe[0], &wpfd_buf, 1);
 
@@ -402,8 +424,9 @@ main(int argc, char *argv[])
 
 		if (dirty)
 		{
-			(void)snprintf(statbar_text, MAX_STATBAR_LEN, "%s | %s | %s | %s | %s | %s | %s",
+			(void)snprintf(statbar_text, MAX_STATBAR_LEN, "%s%s  | %s | %s | %s | %s | %s | %s",
 				mail_string,
+				network_string,
 				weather_string,
 				fanspeed_string,
 				cputemp_string,
@@ -420,6 +443,7 @@ cleanup:
 	(void)puts("Closing statbar");
 	if (apm_open) close_battery();
 	if (hdl_open) close_volume();
+	if (network_open) (void)close(network_pfd->fd);
 	if (weather_loc_valid) close_weather();
 	if (mail_path_valid) close_mail(); 
 	(void)XCloseDisplay(display);
