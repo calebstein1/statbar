@@ -52,9 +52,9 @@ extern void get_fanspeed(void);
 
 /* Weather */
 extern char weather_string[48];
-extern int weather_pipe[2];
 
-extern void get_weather(void);
+extern void get_weather(int fd);
+extern void read_weather(int fd);
 extern char **get_weather_location_ptr(void);
 extern void close_weather(void);
 

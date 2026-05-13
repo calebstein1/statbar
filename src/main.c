@@ -250,7 +250,6 @@ main(int argc, char *argv[])
 	bool dirty = true;
 	struct pollfd *network_pfd = NULL;
 	struct pollfd *weather_pfd = NULL;
-	char wpfd_buf;
 	bool apm_open = false;
 	bool hdl_open = false;
 	bool network_open = false;
@@ -316,7 +315,7 @@ main(int argc, char *argv[])
 	{
 		weather_pfd = &pfd[nfds - 2];
 		weather_pfd->fd = weather_pipe[0];
-		get_weather();
+		get_weather(weather_pipe[1]);
 	}
 	if (mail_path_valid) mail_path_valid = get_mail();
 
@@ -363,7 +362,7 @@ main(int argc, char *argv[])
 			if (network_pfd->revents & POLLIN)
 				read_network_socket(network_pfd->fd);
 			if (weather_pfd && (weather_pfd->revents & POLLIN))
-				(void)read(weather_pipe[0], &wpfd_buf, 1);
+				read_weather(weather_pfd->fd);
 
 			dirty = true;
 		}
@@ -417,7 +416,7 @@ main(int argc, char *argv[])
 		/* Weather */
 		if (weather_loc_valid && weather_pfd && timespeccmp(&now, &clocks[WEATHER_CLOCK], >=))
 		{
-			get_weather();
+			get_weather(weather_pipe[1]);
 			while (timespeccmp(&now, &clocks[WEATHER_CLOCK], >=))
 				timespecadd(&clocks[WEATHER_CLOCK], &weather_interval, &clocks[WEATHER_CLOCK]);
 		}
