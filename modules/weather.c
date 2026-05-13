@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <fcntl.h>
 #include <unistd.h>
 
 #include "statbar.h"
@@ -44,6 +45,8 @@ read_weather(int fd)
 {
 	ssize_t n = read(fd, weather_string, sizeof(weather_string));
 	char *lnbrk;
+	char garbage[1024];
+	int flags = fcntl(fd, F_GETFL, 0);
 
 	if (n < 0)
 	{
@@ -53,6 +56,9 @@ read_weather(int fd)
 	}
 	lnbrk = strchr(weather_string, '\n');
 	if (lnbrk) *lnbrk = '\0';
+	(void)fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+	while (read(fd, garbage, sizeof(garbage)) > 0);
+	(void)fcntl(fd, F_SETFL, flags);
 }
 
 void
