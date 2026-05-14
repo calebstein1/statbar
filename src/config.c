@@ -163,7 +163,7 @@ read_config(
 		continue;
 
 	read_err:
-		(void)fprintf(stderr, "Config syntax error line %d: %s\n", i, line);
+		(void)printf("Config syntax error line %d: %s\n", i, line);
 		free(line);
 		(void)fclose(file);
 

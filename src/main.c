@@ -116,7 +116,7 @@ main(int argc, char *argv[])
 
 	if (display == NULL)
 	{
-		(void)fputs("Failed to get display\n", stderr);
+		(void)puts("Failed to get display");
 
 		return 1;
 	}
