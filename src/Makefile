@@ -1,5 +1,5 @@
 PROG=	statbar
-SRCS=	main.c
+SRCS=	main.c config.c
 MAN=
 
 CFLAGS += -I../include -I/usr/X11R6/include -I/usr/local/include

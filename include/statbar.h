@@ -19,6 +19,15 @@
 #define WIFI "\uf1eb"
 #define ETHERNET "\uef09"
 
+/* Config */
+extern bool weather_loc_valid;
+extern bool mail_path_valid;
+
+extern void read_config(struct timespec *clock_interval,
+		struct timespec *battery_interval,
+		struct timespec *cputemp_interval,
+		struct timespec *fanspeed_interval);
+
 /* Clock */
 extern char clock_string[26];
 
