@@ -107,7 +107,7 @@ main(int argc, char *argv[])
 	struct timespec battery_interval = { .tv_sec = 5 };
 	struct timespec cputemp_interval = { .tv_sec = 2 };
 	struct timespec fanspeed_interval = { .tv_sec = 3 };
-	struct timespec weather_interval = { .tv_sec = 3600 };
+	struct timespec weather_interval = { .tv_sec = 1800 };
 	struct pollfd *pfd;
 	int nfds = 1; /* Start with 1 to guarantee space for the network socket */
 	int i;
