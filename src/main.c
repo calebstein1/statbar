@@ -30,10 +30,10 @@ enum clocks_e
 };
 
 static volatile sig_atomic_t should_quit = 0;
-static volatile sig_atomic_t reload_config = 0;
-static volatile sig_atomic_t reload_mail = 0;
-static volatile sig_atomic_t reload_battery = 0;
-static volatile sig_atomic_t reload_weather = 0;
+static int reload_config = 0;
+static int reload_weather = 0;
+static int reload_mail = 0;
+static int reload_battery = 0;
 
 bool weather_loc_valid = false;
 bool mail_path_valid = false;
@@ -50,20 +50,8 @@ sig_handler(int sig)
 		case SIGINT:
 			should_quit = 1;
 			break;
-		case SIGHUP:
-			reload_config = 1;
-			break;
 		case SIGCHLD:
 			while (waitpid(-1, NULL, WNOHANG) > 0);
-			break;
-		case SIGWINCH:
-			reload_weather = 1;
-			break;
-		case SIGUSR1:
-			reload_mail = 1;
-			break;
-		case SIGUSR2:
-			reload_battery = 1;
 			break;
 	}
 	errno = saved_errno;
@@ -80,11 +68,7 @@ install_signal_handlers(void)
 
 	if (sigaction(SIGTERM, &sa, NULL) == -1) perror("sigaction");
 	if (sigaction(SIGINT, &sa, NULL) == -1) perror("sigaction");
-	if (sigaction(SIGHUP, &sa, NULL) == -1) perror("sigaction");
 	if (sigaction(SIGCHLD, &sa, NULL) == -1) perror("sigaction");
-	if (sigaction(SIGWINCH, &sa, NULL) == -1) perror("sigaction");
-	if (sigaction(SIGUSR1, &sa, NULL) == -1) perror("sigaction");
-	if (sigaction(SIGUSR2, &sa, NULL) == -1) perror("sigaction");
 }
 
 int
@@ -94,6 +78,8 @@ main(int argc, char *argv[])
 	Window root;
 	char statbar_text[MAX_STATBAR_LEN];
 	bool dirty = true;
+	unsigned char cmd;
+	struct pollfd *cmd_pfd = NULL;
 	struct pollfd *network_pfd = NULL;
 	struct pollfd *weather_pfd = NULL;
 	bool apm_open = false;
@@ -109,7 +95,7 @@ main(int argc, char *argv[])
 	struct timespec fanspeed_interval = { .tv_sec = 3 };
 	struct timespec weather_interval = { .tv_sec = 1800 };
 	struct pollfd *pfd;
-	int nfds = 1; /* Start with 1 to guarantee space for the network socket */
+	int nfds = 2; /* Start with 2 to guarantee space for the network socket and cmd interface */
 	int i;
 
 	(void)setvbuf(stdout, NULL, _IOLBF, 0);
@@ -127,6 +113,7 @@ main(int argc, char *argv[])
 	(void)puts("Welcome to statbar");
 
 	/* Init components */
+	(void)puts("Reading config...");
 	read_config(&clock_interval, &battery_interval, &cputemp_interval, &fanspeed_interval);
 	(void)clock_gettime(CLOCK_BOOTTIME, &now);
 	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
@@ -154,12 +141,15 @@ main(int argc, char *argv[])
 		perror("malloc");
 		goto cleanup;
 	}
-	network_pfd = &pfd[nfds - 1];
+	cmd_pfd = &pfd[nfds - 1];
+	cmd_pfd->fd = open_command_interface();
+	cmd_pfd->events = POLLIN;
+	network_pfd = &pfd[nfds - 2];
 	network_open = init_network_socket(&network_pfd->fd);
 	network_pfd->events = POLLIN;
 	if (weather_loc_valid)
 	{
-		weather_pfd = &pfd[nfds - 2];
+		weather_pfd = &pfd[nfds - 3];
 		weather_pfd->fd = weather_pipe[0];
 		get_weather(weather_pipe[1]);
 	}
@@ -205,6 +195,30 @@ main(int argc, char *argv[])
 		{
 			if (hdl_open)
 				process_volume_events(pfd, &hdl_open);
+			if (cmd_pfd->revents & POLLIN)
+			{
+				(void)read(cmd_pfd->fd, &cmd, 1);
+				(void)printf("Got command 0x%02x: ", cmd);
+				switch (cmd)
+				{
+					case 0x01:
+						(void)puts("reloading config");
+						reload_config = 1;
+						break;
+					case 0x02:
+						(void)puts("reloading weather");
+						reload_weather = 1;
+						break;
+					case 0x03:
+						(void)puts("reloading mail");
+						reload_mail = 1;
+						break;
+					case 0x04:
+						(void)puts("reloading battery");
+						reload_battery = 1;
+						break;
+				}
+			}
 			if (network_pfd->revents & POLLIN)
 				read_network_socket(network_pfd->fd);
 			if (weather_pfd && (weather_pfd->revents & POLLIN))
@@ -299,6 +313,7 @@ cleanup:
 		(void)close(weather_pipe[0]);
 		(void)close(weather_pipe[1]);
 	}
+	close_command_interface();
 	free(pfd);
 
 	return 0;
