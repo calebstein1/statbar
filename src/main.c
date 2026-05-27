@@ -22,7 +22,6 @@
 enum clocks_e
 {
 	CLOCK_CLOCK,
-	BATTERY_CLOCK,
 	CPUTEMP_CLOCK,
 	FANSPEED_CLOCK,
 	WEATHER_CLOCK,
@@ -74,15 +73,17 @@ install_signal_handlers(void)
 int
 main(int argc, char *argv[])
 {
-	Display *display = XOpenDisplay(NULL);
+	Display *display;
 	Window root;
 	char statbar_text[MAX_STATBAR_LEN];
 	bool dirty = true;
+	int batt_fd;
+	pid_t batt_pid;
 	unsigned char cmd;
 	struct pollfd *cmd_pfd = NULL;
+	struct pollfd *batt_pfd = NULL;
 	struct pollfd *network_pfd = NULL;
 	struct pollfd *weather_pfd = NULL;
-	bool apm_open = false;
 	bool hdl_open = false;
 	bool network_open = false;
 	struct timespec now;
@@ -95,11 +96,13 @@ main(int argc, char *argv[])
 	struct timespec fanspeed_interval = { .tv_sec = 3 };
 	struct timespec weather_interval = { .tv_sec = 1800 };
 	struct pollfd *pfd;
+	char battery_string[BATTERY_STRING_SIZE];
 	int nfds = 2; /* Start with 2 to guarantee space for the network socket and cmd interface */
 	int i;
 
 	(void)setvbuf(stdout, NULL, _IOLBF, 0);
 
+	display = XOpenDisplay(NULL);
 	if (display == NULL)
 	{
 		(void)puts("Failed to get display");
@@ -117,7 +120,6 @@ main(int argc, char *argv[])
 	read_config(&clock_interval, &battery_interval, &cputemp_interval, &fanspeed_interval);
 	(void)clock_gettime(CLOCK_BOOTTIME, &now);
 	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
-	timespecadd(&now, &battery_interval, &clocks[BATTERY_CLOCK]);
 	timespecadd(&now, &cputemp_interval, &clocks[CPUTEMP_CLOCK]);
 	timespecadd(&now, &fanspeed_interval, &clocks[FANSPEED_CLOCK]);
 	timespecadd(&now, &weather_interval, &clocks[WEATHER_CLOCK]);
@@ -128,12 +130,13 @@ main(int argc, char *argv[])
 	}
 
 	get_clock();
-	apm_open = init_battery();
+	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
 	hdl_open = init_volume(&nfds);
 	get_cputemp();
 	get_fanspeed();
 	get_initial_network_state();
 	if (weather_loc_valid) nfds++;
+	if (batt_pid > 0) nfds++;
 
 	pfd = malloc(nfds * sizeof(struct pollfd));
 	if (pfd == NULL)
@@ -151,12 +154,24 @@ main(int argc, char *argv[])
 	{
 		weather_pfd = &pfd[nfds - 3];
 		weather_pfd->fd = weather_pipe[0];
+		weather_pfd->events = POLLIN;
 		get_weather(weather_pipe[1]);
+	}
+	if (batt_pid > 0)
+	{
+		batt_pfd = &pfd[nfds - (weather_loc_valid ? 4 : 3)];
+		batt_pfd->fd = batt_fd;
+		batt_pfd->events = POLLIN;
 	}
 	if (mail_path_valid) mail_path_valid = get_mail();
 
 	fill_sndio_pfds(pfd);
-	weather_pfd->events = POLLIN;
+	if (pledge("stdio rpath cpath inet proc exec route audio", NULL) == -1)
+	{
+		perror("pledge");
+
+		goto cleanup;
+	}
 	while (!should_quit)
 	{
 		if (reload_config)
@@ -219,6 +234,8 @@ main(int argc, char *argv[])
 						break;
 				}
 			}
+			if (batt_pfd->revents & POLLIN)
+				(void)read(batt_pfd->fd, battery_string, BATTERY_STRING_SIZE);
 			if (network_pfd->revents & POLLIN)
 				read_network_socket(network_pfd->fd);
 			if (weather_pfd && (weather_pfd->revents & POLLIN))
@@ -246,13 +263,10 @@ main(int argc, char *argv[])
 		}
 
 		/* Battery */
-		if (reload_battery || (apm_open && timespeccmp(&now, &clocks[BATTERY_CLOCK], >=)))
+		if (reload_battery)
 		{
 			reload_battery = 0;
-			get_battery();
-			dirty = true;
-			while (timespeccmp(&now, &clocks[BATTERY_CLOCK], >=))
-				timespecadd(&clocks[BATTERY_CLOCK], &battery_interval, &clocks[BATTERY_CLOCK]);
+			(void)kill(batt_pid, SIGUSR1);
 		}
 
 		/* CPU Temp */
@@ -301,7 +315,7 @@ main(int argc, char *argv[])
 
 cleanup:
 	(void)puts("Closing statbar");
-	if (apm_open) close_battery();
+	if (batt_pid > 0) (void)kill(batt_pid, SIGTERM); 
 	if (hdl_open) close_volume();
 	if (network_open) (void)close(network_pfd->fd);
 	if (weather_loc_valid) close_weather();

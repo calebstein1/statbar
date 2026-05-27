@@ -3,42 +3,40 @@
 #include <string.h>
 
 #include <fcntl.h>
+#include <signal.h>
 #include <unistd.h>
 #include <machine/apmvar.h>
 #include <sys/ioctl.h>
+#include <sys/time.h>
 
 #include "statbar.h"
 
-char battery_string[11];
-
 static int fd;
+static volatile sig_atomic_t should_quit = 0;
 
-bool
+int
 init_battery(void)
 {
 	fd = open("/dev/apm", O_RDONLY);
 	if (fd < 0)
 	{
-		perror("battery: open");
-		(void)strcpy(battery_string, UNKNOWN);
+		perror("open");
 
-		return false;
+		return -1;
 	}
-	get_battery();
 
-	return true;
+	return 0;
 }
 
-void
-get_battery()
+static void
+get_battery(int pipe_fd)
 {
 	struct apm_power_info pinfo;
 	char pstate[5];
 
 	if (ioctl(fd, APM_IOC_GETPOWER, &pinfo) < 0)
 	{
-		perror("battery: ioctl");
-		(void)strcpy(battery_string, UNKNOWN);
+		perror("ioctl");
 
 		return;
 	}
@@ -54,12 +52,49 @@ get_battery()
 	else
 		(void)strcpy(pstate, BATT);
 
-	(void)snprintf(battery_string, 11, "%s  %3d%%", pstate, pinfo.battery_life);
+	(void)dprintf(pipe_fd, "%s  %3d%%", pstate, pinfo.battery_life);
 }
 
-void
-close_battery(void)
+static void
+signal_handler(int sig)
 {
-	(void)close(fd);
+	if (sig == SIGTERM || sig == SIGINT) should_quit = 1;
+}
+
+pid_t
+start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout)
+{
+	pid_t pid;
+	int batt_pipe[2];
+
+	if (pipe(batt_pipe) == -1)
+	{
+		perror("pipe");
+
+		return -1;
+	}
+	*pipe_fd = batt_pipe[0];
+
+	pid = fork();
+	if (pid) return pid;
+
+	if (init_battery() == -1) _exit(-1);
+
+	(void)signal(SIGTERM, signal_handler);
+	(void)signal(SIGINT, signal_handler);
+	(void)signal(SIGUSR1, signal_handler);
+
+	while(!should_quit)
+	{
+		get_battery(batt_pipe[1]);
+		(void)nanosleep(timeout, NULL);
+
+		if (getppid() == 1) break;
+	}
+	(void)puts("Closing battery pipe");
+	(void)close(batt_pipe[1]);
+	(void)close(batt_pipe[0]);
+
+	_exit(0);
 }
 

@@ -37,11 +37,9 @@ extern void get_clock(void);
 extern void normalize_clock_interval(const struct timespec *now, struct timespec *next);
 
 /* Battery */
-extern char battery_string[11];
+#define BATTERY_STRING_SIZE 11
 
-extern bool init_battery(void);
-extern void get_battery(void);
-extern void close_battery(void);
+extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout);
 
 /* Volume */
 extern char volume_string[11];
