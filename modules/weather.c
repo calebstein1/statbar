@@ -43,7 +43,7 @@ get_weather(int fd)
 void
 read_weather(int fd)
 {
-	ssize_t n = read(fd, weather_string, sizeof(weather_string));
+	ssize_t n = read(fd, weather_string, sizeof(weather_string) - 1);
 	char *lnbrk;
 	char garbage[1024];
 	int flags = fcntl(fd, F_GETFL, 0);
@@ -54,6 +54,7 @@ read_weather(int fd)
 		
 		return;
 	}
+	weather_string[n] = '\0';
 	lnbrk = strchr(weather_string, '\n');
 	if (lnbrk) *lnbrk = '\0';
 	(void)fcntl(fd, F_SETFL, flags | O_NONBLOCK);
