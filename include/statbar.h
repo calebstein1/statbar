@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include <poll.h>
+#include <unistd.h>
 
 /* Glyphs */
 #define MAIL "\ueb1c"
@@ -18,6 +19,8 @@
 #define FANSPEED "\uefa7"
 #define WIFI "\uf1eb"
 #define ETHERNET "\uef09"
+
+extern void close_display(void);
 
 /* FS */
 extern bool weather_loc_valid;
@@ -42,12 +45,9 @@ extern void normalize_clock_interval(const struct timespec *now, struct timespec
 extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout);
 
 /* Volume */
-extern char volume_string[11];
+#define VOLUME_STRING_SIZE 11
 
-extern bool init_volume(int *nfds);
-extern void fill_sndio_pfds(struct pollfd *pfd);
-extern void process_volume_events(struct pollfd *pfd, bool *hdl_open);
-extern void close_volume(void);
+extern pid_t start_volume_process(int *pipe_fd);
 
 /* CPU Temp */
 extern char cputemp_string[14];

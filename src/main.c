@@ -1,6 +1,5 @@
 #include <errno.h>
 #include <stdbool.h>
-#include <stdlib.h>
 #include <stdio.h>
 
 #include <fcntl.h>
@@ -18,6 +17,7 @@
 #include "statbar.h"
 
 #define MAX_STATBAR_LEN 128
+#define NFDS 5
 
 enum clocks_e
 {
@@ -77,14 +77,11 @@ main(int argc, char *argv[])
 	char statbar_text[MAX_STATBAR_LEN];
 	bool dirty = true;
 	int batt_fd;
+	int vol_fd;
 	int weather_pipe[2];
 	pid_t batt_pid;
+	pid_t vol_pid;
 	unsigned char cmd;
-	struct pollfd *cmd_pfd = NULL;
-	struct pollfd *batt_pfd = NULL;
-	struct pollfd *network_pfd = NULL;
-	struct pollfd *weather_pfd = NULL;
-	bool hdl_open = false;
 	bool network_open = false;
 	struct timespec now;
 	struct timespec clocks[CLOCKS_COUNT];
@@ -95,24 +92,21 @@ main(int argc, char *argv[])
 	struct timespec cputemp_interval = { .tv_sec = 2 };
 	struct timespec fanspeed_interval = { .tv_sec = 3 };
 	struct timespec weather_interval = { .tv_sec = 1800 };
-	struct pollfd *pfd;
+	struct pollfd pfd[NFDS];
+	struct pollfd *cmd_pfd = &pfd[0];
+	struct pollfd *batt_pfd = &pfd[1];
+	struct pollfd *vol_pfd = &pfd[2];
+	struct pollfd *network_pfd = &pfd[3];
+	struct pollfd *weather_pfd = &pfd[4];
 	char battery_string[BATTERY_STRING_SIZE];
-	int nfds = 2; /* Start with 2 to guarantee space for the network socket and cmd interface */
+	char volume_string[VOLUME_STRING_SIZE];
 	int i;
+	ssize_t n;
 
 	(void)setvbuf(stdout, NULL, _IOLBF, 0);
-
-	display = XOpenDisplay(NULL);
-	if (display == NULL)
-	{
-		(void)puts("Failed to get display");
-
-		return 1;
-	}
 	install_signal_handlers();
 
 	statbar_text[0] = '\0';
-	root = DefaultRootWindow(display);
 	(void)puts("Welcome to statbar");
 
 	/* Init components */
@@ -123,50 +117,50 @@ main(int argc, char *argv[])
 	timespecadd(&now, &cputemp_interval, &clocks[CPUTEMP_CLOCK]);
 	timespecadd(&now, &fanspeed_interval, &clocks[FANSPEED_CLOCK]);
 	timespecadd(&now, &weather_interval, &clocks[WEATHER_CLOCK]);
+
+	get_clock();
+	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
+	vol_pid = start_volume_process(&vol_fd);
+	get_cputemp();
+	get_fanspeed();
+	get_initial_network_state();
+
 	if (pipe(weather_pipe) != 0)
 	{
 		perror("pipe");
 		weather_loc_valid = false;
 	}
 
-	get_clock();
-	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
-	hdl_open = init_volume(&nfds);
-	get_cputemp();
-	get_fanspeed();
-	get_initial_network_state();
-	if (weather_loc_valid) nfds++;
-	if (batt_pid > 0) nfds++;
-
-	pfd = malloc(nfds * sizeof(struct pollfd));
-	if (pfd == NULL)
-	{
-		perror("malloc");
-		goto cleanup;
-	}
-	cmd_pfd = &pfd[nfds - 1];
 	cmd_pfd->fd = open_command_interface();
 	cmd_pfd->events = POLLIN;
-	network_pfd = &pfd[nfds - 2];
-	network_open = init_network_socket(&network_pfd->fd);
-	network_pfd->events = POLLIN;
+	if (batt_pid > 0)
+	{
+		batt_pfd->fd = batt_fd;
+		batt_pfd->events = POLLIN;
+	}
+	if (vol_pid > 0)
+	{
+		vol_pfd->fd = vol_fd;
+		vol_pfd->events = POLLIN;
+	}
 	if (weather_loc_valid)
 	{
-		weather_pfd = &pfd[nfds - 3];
 		weather_pfd->fd = weather_pipe[0];
 		weather_pfd->events = POLLIN;
 		get_weather(weather_pipe[1]);
 	}
-	if (batt_pid > 0)
-	{
-		batt_pfd = &pfd[nfds - (weather_loc_valid ? 4 : 3)];
-		batt_pfd->fd = batt_fd;
-		batt_pfd->events = POLLIN;
-	}
 	if (mail_path_valid) mail_path_valid = get_mail();
 
-	fill_sndio_pfds(pfd);
-	if (pledge("stdio rpath cpath inet proc exec route audio", NULL) == -1)
+	display = XOpenDisplay(NULL);
+	if (display == NULL)
+	{
+		(void)puts("Failed to get display");
+
+		return -1;
+	}
+	root = DefaultRootWindow(display);
+
+	if (pledge("stdio rpath cpath inet proc exec route", NULL) == -1)
 	{
 		perror("pledge");
 
@@ -206,10 +200,8 @@ main(int argc, char *argv[])
 			timespecsub(next_event, &now, &next_interval);
 		}
 
-		if (ppoll(pfd, nfds, &next_interval, NULL) > 0)
+		if (ppoll(pfd, NFDS, &next_interval, NULL) > 0)
 		{
-			if (hdl_open)
-				process_volume_events(pfd, &hdl_open);
 			if (cmd_pfd->revents & POLLIN)
 			{
 				(void)read(cmd_pfd->fd, &cmd, 1);
@@ -235,7 +227,15 @@ main(int argc, char *argv[])
 				}
 			}
 			if (batt_pfd->revents & POLLIN)
-				(void)read(batt_pfd->fd, battery_string, BATTERY_STRING_SIZE);
+			{
+				n = read(batt_pfd->fd, battery_string, BATTERY_STRING_SIZE - 1);
+				if (n > 0) battery_string[n] = '\0';
+			}
+			if (vol_pfd->revents & POLLIN)
+			{
+				n = read(vol_pfd->fd, volume_string, VOLUME_STRING_SIZE - 1);
+				if (n > 0) volume_string[n] = '\0';
+			}
 			if (network_pfd->revents & POLLIN)
 				read_network_socket(network_pfd->fd);
 			if (weather_pfd && (weather_pfd->revents & POLLIN))
@@ -298,7 +298,7 @@ main(int argc, char *argv[])
 
 		if (dirty)
 		{
-			(void)snprintf(statbar_text, MAX_STATBAR_LEN, "%s%s| %s | %s | %s | %s | %s | %s",
+			(void)snprintf(statbar_text, MAX_STATBAR_LEN - 1, "%s%s| %s | %s | %s | %s | %s | %s",
 				mail_string,
 				network_string,
 				weather_string,
@@ -307,8 +307,8 @@ main(int argc, char *argv[])
 				volume_string,
 				battery_string,
 				clock_string);
-			XStoreName(display, root, statbar_text);
-			XFlush(display);
+			(void)XStoreName(display, root, statbar_text);
+			(void)XFlush(display);
 			dirty = false;
 		}
 	}
@@ -316,7 +316,7 @@ main(int argc, char *argv[])
 cleanup:
 	(void)puts("Closing statbar");
 	if (batt_pid > 0) (void)kill(batt_pid, SIGTERM); 
-	if (hdl_open) close_volume();
+	if (batt_pid > 0) (void)kill(vol_pid, SIGTERM);
 	if (network_open) (void)close(network_pfd->fd);
 	if (weather_loc_valid) close_weather();
 	if (mail_path_valid) close_mail(); 
@@ -328,7 +328,6 @@ cleanup:
 		(void)close(weather_pipe[1]);
 	}
 	close_command_interface();
-	free(pfd);
 
 	return 0;
 }
