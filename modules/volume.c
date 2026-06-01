@@ -78,7 +78,7 @@ signal_handler(int sig)
 }
 
 pid_t
-start_volume_process(int *pipe_fd, char *prname)
+start_volume_process(int *pipe_fd)
 {
 	pid_t pid;
 	int vol_pipe[2];
@@ -112,7 +112,7 @@ start_volume_process(int *pipe_fd, char *prname)
 	}
 	if (init_volume(&nfds, &vol_pipe[1]) == -1) _exit(1);
 	(void)close(vol_pipe[0]);
-	(void)strcpy(prname, "sb-vol");
+	setproctitle("volume");
 	(void)puts("Volume process started");
 
 	(void)signal(SIGTERM, signal_handler);

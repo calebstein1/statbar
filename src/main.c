@@ -70,7 +70,7 @@ install_signal_handlers(void)
 }
 
 int
-main(int argc, char *argv[])
+main(void)
 {
 	Display *display;
 	Window root;
@@ -103,7 +103,6 @@ main(int argc, char *argv[])
 	int i;
 	ssize_t n;
 
-	(void)argc;
 	(void)setvbuf(stdout, NULL, _IOLBF, 0);
 	install_signal_handlers();
 
@@ -120,8 +119,8 @@ main(int argc, char *argv[])
 	timespecadd(&now, &weather_interval, &clocks[WEATHER_CLOCK]);
 
 	get_clock();
-	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval, argv[0]);
-	vol_pid = start_volume_process(&vol_fd, argv[0]);
+	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
+	vol_pid = start_volume_process(&vol_fd);
 	get_cputemp();
 	get_fanspeed();
 	get_initial_network_state();

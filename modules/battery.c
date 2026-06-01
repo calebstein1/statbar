@@ -1,6 +1,6 @@
 #include <stdbool.h>
 #include <stdio.h>
-#include <string.h>
+#include <stdlib.h>
 
 #include <fcntl.h>
 #include <signal.h>
@@ -62,7 +62,7 @@ signal_handler(int sig)
 }
 
 pid_t
-start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout, char *prname)
+start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout)
 {
 	pid_t pid;
 	int batt_pipe[2];
@@ -86,7 +86,7 @@ start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout, c
 
 	if (init_battery() == -1) _exit(-1);
 	(void)close(batt_pipe[0]);
-	(void)strcpy(prname, "sb-batt");
+	setproctitle("battery");
 	(void)puts("Battery process started");
 
 	(void)signal(SIGTERM, signal_handler);

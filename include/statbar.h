@@ -42,12 +42,12 @@ extern void normalize_clock_interval(const struct timespec *now, struct timespec
 /* Battery */
 #define BATTERY_STRING_SIZE 11
 
-extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout, char *prname);
+extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout);
 
 /* Volume */
 #define VOLUME_STRING_SIZE 11
 
-extern pid_t start_volume_process(int *pipe_fd, char *prname);
+extern pid_t start_volume_process(int *pipe_fd);
 
 /* CPU Temp */
 extern char cputemp_string[14];
