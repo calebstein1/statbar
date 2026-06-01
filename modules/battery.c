@@ -62,7 +62,7 @@ signal_handler(int sig)
 }
 
 pid_t
-start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout)
+start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout, char *prname)
 {
 	pid_t pid;
 	int batt_pipe[2];
@@ -86,6 +86,7 @@ start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout)
 
 	if (init_battery() == -1) _exit(-1);
 	(void)close(batt_pipe[0]);
+	(void)strcpy(prname, "sb-batt");
 	(void)puts("Battery process started");
 
 	(void)signal(SIGTERM, signal_handler);
