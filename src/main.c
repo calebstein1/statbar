@@ -316,7 +316,7 @@ main(void)
 cleanup:
 	(void)puts("Closing statbar");
 	if (batt_pid > 0) (void)kill(batt_pid, SIGTERM); 
-	if (batt_pid > 0) (void)kill(vol_pid, SIGTERM);
+	if (vol_pid > 0) (void)kill(vol_pid, SIGTERM);
 	if (network_open) (void)close(network_pfd->fd);
 	if (weather_loc_valid) close_weather();
 	if (mail_path_valid) close_mail(); 
