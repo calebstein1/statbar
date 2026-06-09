@@ -78,9 +78,11 @@ main(void)
 	bool dirty = true;
 	int batt_fd;
 	int vol_fd;
+	int network_fd;
 	int weather_pipe[2];
 	pid_t batt_pid;
 	pid_t vol_pid;
+	pid_t network_pid;
 	unsigned char cmd;
 	bool network_open = false;
 	struct timespec now;
@@ -100,6 +102,7 @@ main(void)
 	struct pollfd *weather_pfd = &pfd[4];
 	char battery_string[BATTERY_STRING_SIZE];
 	char volume_string[VOLUME_STRING_SIZE];
+	char network_string[NETWORK_STRING_SIZE];
 	int i;
 	ssize_t n;
 
@@ -121,9 +124,9 @@ main(void)
 	get_clock();
 	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
 	vol_pid = start_volume_process(&vol_fd);
+	network_pid = start_network_process(&network_fd);
 	get_cputemp();
 	get_fanspeed();
-	get_initial_network_state();
 
 	if (pipe(weather_pipe) != 0)
 	{
@@ -143,6 +146,11 @@ main(void)
 		vol_pfd->fd = vol_fd;
 		vol_pfd->events = POLLIN;
 	}
+	if (network_pid > 0)
+	{
+		network_pfd->fd = network_fd;
+		network_pfd->events = POLLIN;
+	}
 	if (weather_loc_valid)
 	{
 		weather_pfd->fd = weather_pipe[0];
@@ -160,7 +168,7 @@ main(void)
 	}
 	root = DefaultRootWindow(display);
 
-	if (pledge("stdio rpath cpath inet proc exec route", NULL) == -1)
+	if (pledge("stdio rpath cpath proc exec", NULL) == -1)
 	{
 		perror("pledge");
 
@@ -228,16 +236,19 @@ main(void)
 			}
 			if (batt_pfd->revents & POLLIN)
 			{
-				n = read(batt_pfd->fd, battery_string, BATTERY_STRING_SIZE - 1);
+				n = read(batt_pfd->fd, battery_string, BATTERY_STRING_SIZE);
 				if (n > 0) battery_string[n] = '\0';
 			}
 			if (vol_pfd->revents & POLLIN)
 			{
-				n = read(vol_pfd->fd, volume_string, VOLUME_STRING_SIZE - 1);
+				n = read(vol_pfd->fd, volume_string, VOLUME_STRING_SIZE);
 				if (n > 0) volume_string[n] = '\0';
 			}
 			if (network_pfd->revents & POLLIN)
-				read_network_socket(network_pfd->fd);
+			{
+				n = read(network_pfd->fd, network_string, NETWORK_STRING_SIZE);
+				if (n > 0) network_string[n] = '\0';
+			}
 			if (weather_pfd && (weather_pfd->revents & POLLIN))
 				read_weather(weather_pfd->fd);
 
@@ -317,7 +328,7 @@ cleanup:
 	(void)puts("Closing statbar");
 	if (batt_pid > 0) (void)kill(batt_pid, SIGTERM); 
 	if (vol_pid > 0) (void)kill(vol_pid, SIGTERM);
-	if (network_open) (void)close(network_pfd->fd);
+	if (network_pid > 0) (void)kill(network_pid, SIGTERM);
 	if (weather_loc_valid) close_weather();
 	if (mail_path_valid) close_mail(); 
 	(void)XCloseDisplay(display);

@@ -40,12 +40,12 @@ extern void get_clock(void);
 extern void normalize_clock_interval(const struct timespec *now, struct timespec *next);
 
 /* Battery */
-#define BATTERY_STRING_SIZE 11
+#define BATTERY_STRING_SIZE 12
 
 extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout);
 
 /* Volume */
-#define VOLUME_STRING_SIZE 11
+#define VOLUME_STRING_SIZE 12
 
 extern pid_t start_volume_process(int *pipe_fd);
 
@@ -75,11 +75,9 @@ extern char **get_mail_path_ptr(void);
 extern void close_mail(void);
 
 /* Network */
-extern char network_string[7];
+#define NETWORK_STRING_SIZE 8
 
-extern bool init_network_socket(int *fd);
-extern void read_network_socket(int fd);
-extern void get_initial_network_state(void);
+extern pid_t start_network_process(int *pipe_fd);
 extern void set_ethernet_device(char *dev);
 extern void set_wifi_device(char *dev);
 
