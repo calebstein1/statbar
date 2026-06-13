@@ -37,12 +37,8 @@ mkdir_recursive(char *path)
 }
 
 void
-read_config(
-	struct timespec *clock_interval,
-	struct timespec *battery_interval,
-	struct timespec *cputemp_interval,
-	struct timespec *fanspeed_interval
-){
+read_config(void)
+{
 	char *config_full_path;
 	time_t clock_ms;
 	time_t battery_ms;
@@ -142,47 +138,10 @@ read_config(
 			continue;
 		}
 
-		/* 10 minute max is arbitrary */
-		delim++;
-		val = (int)strtonum(delim, 1, 600000, NULL);
-		if (val == 0)
-			goto read_err;
-
-		if (strncmp(line, "clock interval", strlen("clock interval")) == 0)
-		{
-			clock_interval->tv_sec = val / 1000;
-			clock_interval->tv_nsec = (val % 1000) * 1000000;
-		}
-		else if (strncmp(line, "battery interval", strlen("battery interval")) == 0)
-		{
-			battery_interval->tv_sec = val / 1000;
-			battery_interval->tv_nsec = (val % 1000) * 1000000;
-		}
-		else if (strncmp(line, "cputemp interval", strlen("cputemp interval")) == 0)
-		{
-			cputemp_interval->tv_sec = val / 1000;
-			cputemp_interval->tv_nsec = (val % 1000) * 1000000;
-		}
-		else if (strncmp(line, "fanspeed interval", strlen("fanspeed interval")) == 0)
-		{
-			fanspeed_interval->tv_sec = val / 1000;
-			fanspeed_interval->tv_nsec = (val % 1000) * 1000000;
-		}
-		else
-		{
-			goto read_err;
-		}
-
-		n = 0;
-		continue;
-
-	read_err:
-		(void)printf("Config syntax error line %d: %s\n", i, line);
-		free(line);
-		(void)fclose(file);
-
-		return;
+		read_err:
+			(void)printf("Config syntax error line %d: %s\n", i, line);
 	}
+
 	free(line);
 	if (ferror(file))
 		perror("getline");

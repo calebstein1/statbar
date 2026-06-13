@@ -90,7 +90,7 @@ main(void)
 	struct timespec *next_event;
 	struct timespec next_interval;
 	struct timespec clock_interval = { .tv_sec = 60 };
-	struct timespec battery_interval = { .tv_sec = 5 };
+	struct timespec battery_interval = { .tv_sec = 10 };
 	struct timespec cputemp_interval = { .tv_sec = 2 };
 	struct timespec fanspeed_interval = { .tv_sec = 3 };
 	struct timespec weather_interval = { .tv_sec = 1800 };
@@ -114,7 +114,7 @@ main(void)
 
 	/* Init components */
 	(void)puts("Reading config...");
-	read_config(&clock_interval, &battery_interval, &cputemp_interval, &fanspeed_interval);
+	read_config();
 	(void)clock_gettime(CLOCK_BOOTTIME, &now);
 	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
 	timespecadd(&now, &cputemp_interval, &clocks[CPUTEMP_CLOCK]);
@@ -178,7 +178,7 @@ main(void)
 	{
 		if (reload_config)
 		{
-			read_config(&clock_interval, &battery_interval, &cputemp_interval, &fanspeed_interval);
+			read_config();
 			reload_config = 0;
 		}
 		if (mail_path_valid == false)
