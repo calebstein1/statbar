@@ -1,4 +1,3 @@
-#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,46 +6,69 @@
 
 #include "statbar.h"
 
+#define MAX_MAILDIRS 8
+
 char mail_string[7];
 
-static char *mail_path;
+static char *mail_path[MAX_MAILDIRS];
 
 char **
-get_mail_path_ptr(void)
+get_append_mail_path_ptr(void)
 {
-	return &mail_path;
+	int i;
+
+	for (i = 0; i < MAX_MAILDIRS; i++)
+	{
+		if (mail_path[i] == NULL) return &mail_path[i];
+	}
+
+	return NULL;
 }
 
-bool
+void
 get_mail(void)
 {
 	DIR *dir;
 	struct dirent *dp;
+	int new_mail = 0;
+	int i = 0;
 
-	dir = opendir(mail_path);
-	if (dir == NULL)
+	while (mail_path[i])
 	{
-		perror("opendir");
+		dir = opendir(mail_path[i]);
+		if (dir == NULL)
+		{
+			perror("opendir");
 
-		return false;
+			continue;
+		}
+		for (;;)
+		{
+			dp = readdir(dir);
+
+			if (dp == NULL ||
+				(strcmp(dp->d_name, ".") != 0
+				&& strcmp(dp->d_name, "..") != 0)) break;
+		}
+		if (dp) new_mail = 1;
+		(void)closedir(dir);
+
+		if (new_mail || ++i == MAX_MAILDIRS) break;
 	}
-	for (;;)
-	{
-		dp = readdir(dir);
-
-		if (dp == NULL ||
-			(strcmp(dp->d_name, ".") != 0
-			&& strcmp(dp->d_name, "..") != 0)) break;
-	}
-	(void)snprintf(mail_string, 7, "%s  ", dp ? MAIL : "");
-	(void)closedir(dir);
-
-	return true;
+	
+	(void)snprintf(mail_string, 7, "%s  ", new_mail ? MAIL : "");
 }
 
 void
 close_mail(void)
 {
-	free(mail_path);
+	int i = 0;
+
+	while (mail_path[i])
+	{
+		free(mail_path[i]);
+
+		if (++i == MAX_MAILDIRS) break;
+	}
 }
 

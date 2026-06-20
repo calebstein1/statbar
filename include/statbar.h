@@ -24,7 +24,6 @@ extern void close_display(void);
 
 /* FS */
 extern bool weather_loc_valid;
-extern bool mail_path_valid;
 
 extern void read_config(void);
 extern int open_command_interface(void);
@@ -67,8 +66,8 @@ extern void close_weather(void);
 /* Mail */
 extern char mail_string[7];
 
-extern bool get_mail(void);
-extern char **get_mail_path_ptr(void);
+extern void get_mail(void);
+extern char **get_append_mail_path_ptr(void);
 extern void close_mail(void);
 
 /* Network */

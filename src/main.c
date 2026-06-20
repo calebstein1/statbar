@@ -34,7 +34,6 @@ static int reload_mail = 0;
 static int reload_battery = 0;
 
 bool weather_loc_valid = false;
-bool mail_path_valid = false;
 
 void
 sig_handler(int sig)
@@ -156,7 +155,7 @@ main(void)
 		weather_pfd->events = POLLIN;
 		get_weather(weather_pipe[1]);
 	}
-	if (mail_path_valid) mail_path_valid = get_mail();
+	get_mail();
 
 	display = XOpenDisplay(NULL);
 	if (display == NULL)
@@ -175,9 +174,6 @@ main(void)
 	}
 	while (!should_quit)
 	{
-		if (mail_path_valid == false)
-			close_mail();
-
 		(void)clock_gettime(CLOCK_BOOTTIME, &now);
 		next_event = NULL;
 		for (i = 0; i < CLOCKS_COUNT; i++)
@@ -247,10 +243,10 @@ main(void)
 		(void)clock_gettime(CLOCK_BOOTTIME, &now);
 
 		/* Mail */
-		if (mail_path_valid && reload_mail)
+		if (reload_mail)
 		{
 			reload_mail = 0;
-			mail_path_valid = get_mail();
+			get_mail();
 			dirty = true;
 		}
 
@@ -320,7 +316,7 @@ cleanup:
 	if (vol_pid > 0) (void)kill(vol_pid, SIGTERM);
 	if (network_pid > 0) (void)kill(network_pid, SIGTERM);
 	if (weather_loc_valid) close_weather();
-	if (mail_path_valid) close_mail(); 
+	close_mail(); 
 	(void)XCloseDisplay(display);
 	if (weather_pfd)
 	{

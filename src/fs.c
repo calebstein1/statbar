@@ -44,6 +44,7 @@ read_config(void)
 	time_t battery_ms;
 	time_t cputemp_ms;
 	char **weather_location;
+	char **mail_ptr;
 	uid_t uid;
 	struct passwd *pw;
 	FILE *file;
@@ -113,13 +114,17 @@ read_config(void)
 		}
 		if (strncmp(line, "inbox directory", strlen("inbox directory")) == 0)
 		{
-			if (mail_path_valid && *get_mail_path_ptr() != NULL) close_mail();
+			mail_ptr = get_append_mail_path_ptr();
+			if (mail_ptr == NULL)
+			{
+				(void)printf("Config error line %d: Too many mailboxes specified\n", i);
+
+				continue;
+			}
 			delim++;
 			while (*delim == ' ') delim++;
-			if (asprintf(get_mail_path_ptr(), "%s/new", delim) == -1)
+			if (asprintf(mail_ptr, "%s/new", delim) == -1)
 				perror("asprintf");
-			else
-				mail_path_valid = true;
 
 			continue;
 		}
