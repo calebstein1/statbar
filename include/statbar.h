@@ -15,12 +15,8 @@
 #define BATTLOW "\uf243"
 #define BATTAC "\uf492"
 #define UNKNOWN "\ueb32"
-#define CPUTEMP "\uf4bc"
-#define FANSPEED "\uefa7"
 #define WIFI "\uf1eb"
 #define ETHERNET "\uef09"
-
-extern void close_display(void);
 
 /* FS */
 extern void read_config(void);
@@ -43,16 +39,6 @@ extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespe
 #define VOLUME_STRING_SIZE 12
 
 extern pid_t start_volume_process(int *pipe_fd);
-
-/* CPU Temp */
-extern char cputemp_string[14];
-
-extern void get_cputemp(void);
-
-/* Fan Speed */
-extern char fanspeed_string[16];
-
-extern void get_fanspeed(void);
 
 /* Mail */
 extern char mail_string[7];

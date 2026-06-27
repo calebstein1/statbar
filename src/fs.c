@@ -43,10 +43,6 @@ void
 read_config(void)
 {
 	char *config_full_path;
-	time_t clock_ms;
-	time_t battery_ms;
-	time_t cputemp_ms;
-	char **weather_location;
 	char **mail_ptr;
 	uid_t uid;
 	struct passwd *pw;

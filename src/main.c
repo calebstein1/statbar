@@ -19,8 +19,6 @@
 enum clocks_e
 {
 	CLOCK_CLOCK,
-	CPUTEMP_CLOCK,
-	FANSPEED_CLOCK,
 	CLOCKS_COUNT
 };
 
@@ -79,8 +77,6 @@ main(void)
 	struct timespec next_interval;
 	struct timespec clock_interval = { .tv_sec = 60 };
 	struct timespec battery_interval = { .tv_sec = 10 };
-	struct timespec cputemp_interval = { .tv_sec = 2 };
-	struct timespec fanspeed_interval = { .tv_sec = 3 };
 	struct pollfd pfd[NFDS];
 	struct pollfd *cmd_pfd = &pfd[0];
 	struct pollfd *batt_pfd = &pfd[1];
@@ -108,15 +104,11 @@ main(void)
 	read_config();
 	(void)clock_gettime(CLOCK_BOOTTIME, &now);
 	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
-	timespecadd(&now, &cputemp_interval, &clocks[CPUTEMP_CLOCK]);
-	timespecadd(&now, &fanspeed_interval, &clocks[FANSPEED_CLOCK]);
 
 	get_clock();
 	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
 	vol_pid = start_volume_process(&vol_fd);
 	network_pid = start_network_process(&network_fd);
-	get_cputemp();
-	get_fanspeed();
 
 	cmd_pfd->fd = open_command_interface();
 	cmd_pfd->events = POLLIN;
@@ -231,32 +223,12 @@ main(void)
 			(void)kill(batt_pid, SIGUSR1);
 		}
 
-		/* CPU Temp */
-		if (timespeccmp(&now, &clocks[CPUTEMP_CLOCK], >=))
-		{
-			get_cputemp();
-			dirty = true;
-			while (timespeccmp(&now, &clocks[CPUTEMP_CLOCK], >=))
-				timespecadd(&clocks[CPUTEMP_CLOCK], &cputemp_interval, &clocks[CPUTEMP_CLOCK]);
-		}
-
-		/* Fan Speed */
-		if (timespeccmp(&now, &clocks[FANSPEED_CLOCK], >=))
-		{
-			get_fanspeed();
-			dirty = true;
-			while (timespeccmp(&now, &clocks[FANSPEED_CLOCK], >=))
-				timespecadd(&clocks[FANSPEED_CLOCK], &fanspeed_interval, &clocks[FANSPEED_CLOCK]);
-		}
-
 		if (dirty)
 		{
-			(void)dprintf(output_fd, "%s | %s | %s | %s | %s | %s%s\n",
+			(void)dprintf(output_fd, "%s | %s | %s | %s%s\n",
 				clock_string,
 				battery_string,
 				volume_string,
-				cputemp_string,
-				fanspeed_string,
 				network_string,
 				mail_string);
 			dirty = false;
