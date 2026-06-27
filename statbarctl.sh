@@ -8,7 +8,6 @@ show_help()
 	echo "\nstatbarctl is used to control aspects of a running statbar instance"
 	echo "statbar must be running for this program to be useful"
 	echo "\nUsage:"
-	echo "\tstatbarctl reload-weather: refresh the weather module"
 	echo "\tstatbarctl reload-mail: refresh the mail module"
 	echo "\tstatbarctl reload-battery: refresh the battery module"
 	echo "\tstatbarctl help: show this message"
@@ -25,7 +24,6 @@ if [ -z "$1" ]; then
 fi
 
 case "$1" in
-	reload-weather) CMDBYTE="\x02" ;;
 	reload-mail) CMDBYTE="\x03" ;;
 	reload-battery) CMDBYTE="\x04" ;;
 	help)

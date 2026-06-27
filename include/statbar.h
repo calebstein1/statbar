@@ -23,8 +23,6 @@
 extern void close_display(void);
 
 /* FS */
-extern bool weather_loc_valid;
-
 extern void read_config(void);
 extern int open_command_interface(void);
 extern int open_output(void);
@@ -55,14 +53,6 @@ extern void get_cputemp(void);
 extern char fanspeed_string[16];
 
 extern void get_fanspeed(void);
-
-/* Weather */
-extern char weather_string[48];
-
-extern void get_weather(int fd);
-extern void read_weather(int fd);
-extern char **get_weather_location_ptr(void);
-extern void close_weather(void);
 
 /* Mail */
 extern char mail_string[7];

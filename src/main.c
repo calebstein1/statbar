@@ -14,23 +14,19 @@
 
 #include "statbar.h"
 
-#define NFDS 5
+#define NFDS 4
 
 enum clocks_e
 {
 	CLOCK_CLOCK,
 	CPUTEMP_CLOCK,
 	FANSPEED_CLOCK,
-	WEATHER_CLOCK,
 	CLOCKS_COUNT
 };
 
 static volatile sig_atomic_t should_quit = 0;
-static int reload_weather = 0;
 static int reload_mail = 0;
 static int reload_battery = 0;
-
-bool weather_loc_valid = false;
 
 void
 sig_handler(int sig)
@@ -72,7 +68,6 @@ main(void)
 	int batt_fd;
 	int vol_fd;
 	int network_fd;
-	int weather_pipe[2];
 	pid_t batt_pid;
 	pid_t vol_pid;
 	pid_t network_pid;
@@ -86,13 +81,11 @@ main(void)
 	struct timespec battery_interval = { .tv_sec = 10 };
 	struct timespec cputemp_interval = { .tv_sec = 2 };
 	struct timespec fanspeed_interval = { .tv_sec = 3 };
-	struct timespec weather_interval = { .tv_sec = 1800 };
 	struct pollfd pfd[NFDS];
 	struct pollfd *cmd_pfd = &pfd[0];
 	struct pollfd *batt_pfd = &pfd[1];
 	struct pollfd *vol_pfd = &pfd[2];
 	struct pollfd *network_pfd = &pfd[3];
-	struct pollfd *weather_pfd = &pfd[4];
 	char battery_string[BATTERY_STRING_SIZE];
 	char volume_string[VOLUME_STRING_SIZE];
 	char network_string[NETWORK_STRING_SIZE];
@@ -100,8 +93,8 @@ main(void)
 	ssize_t n;
 
 	(void)setvbuf(stdout, NULL, _IOLBF, 0);
+	(void)puts("Welcome to statbar");
 	output_fd = open_output();
-	printf("Got fd %d\n", output_fd);
 	if (output_fd == -1)
 	{
 		(void)puts("Failed to open output FIFO");
@@ -110,8 +103,6 @@ main(void)
 	}
 	install_signal_handlers();
 
-	(void)puts("Welcome to statbar");
-
 	/* Init components */
 	(void)puts("Reading config...");
 	read_config();
@@ -119,7 +110,6 @@ main(void)
 	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
 	timespecadd(&now, &cputemp_interval, &clocks[CPUTEMP_CLOCK]);
 	timespecadd(&now, &fanspeed_interval, &clocks[FANSPEED_CLOCK]);
-	timespecadd(&now, &weather_interval, &clocks[WEATHER_CLOCK]);
 
 	get_clock();
 	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
@@ -127,12 +117,6 @@ main(void)
 	network_pid = start_network_process(&network_fd);
 	get_cputemp();
 	get_fanspeed();
-
-	if (pipe(weather_pipe) != 0)
-	{
-		perror("pipe");
-		weather_loc_valid = false;
-	}
 
 	cmd_pfd->fd = open_command_interface();
 	cmd_pfd->events = POLLIN;
@@ -151,15 +135,9 @@ main(void)
 		network_pfd->fd = network_fd;
 		network_pfd->events = POLLIN;
 	}
-	if (weather_loc_valid)
-	{
-		weather_pfd->fd = weather_pipe[0];
-		weather_pfd->events = POLLIN;
-		get_weather(weather_pipe[1]);
-	}
 	get_mail();
 
-	if (pledge("stdio rpath cpath proc exec", NULL) == -1)
+	if (pledge("stdio rpath cpath proc", NULL) == -1)
 	{
 		perror("pledge");
 
@@ -199,10 +177,6 @@ main(void)
 				(void)printf("Got command 0x%02x: ", cmd);
 				switch (cmd)
 				{
-					case 0x02:
-						(void)puts("reloading weather");
-						reload_weather = 1;
-						break;
 					case 0x03:
 						(void)puts("reloading mail");
 						reload_mail = 1;
@@ -228,8 +202,6 @@ main(void)
 				n = read(network_pfd->fd, network_string, NETWORK_STRING_SIZE);
 				if (n > 0) network_string[n] = '\0';
 			}
-			if (weather_pfd && (weather_pfd->revents & POLLIN))
-				read_weather(weather_pfd->fd);
 
 			dirty = true;
 		}
@@ -277,24 +249,14 @@ main(void)
 				timespecadd(&clocks[FANSPEED_CLOCK], &fanspeed_interval, &clocks[FANSPEED_CLOCK]);
 		}
 
-		/* Weather */
-		if (weather_loc_valid && weather_pfd && (reload_weather == 1 || timespeccmp(&now, &clocks[WEATHER_CLOCK], >=)))
-		{
-			reload_weather = 0;
-			get_weather(weather_pipe[1]);
-			while (timespeccmp(&now, &clocks[WEATHER_CLOCK], >=))
-				timespecadd(&clocks[WEATHER_CLOCK], &weather_interval, &clocks[WEATHER_CLOCK]);
-		}
-
 		if (dirty)
 		{
-			(void)dprintf(output_fd, "%s | %s | %s | %s | %s | %s | %s%s\n",
+			(void)dprintf(output_fd, "%s | %s | %s | %s | %s | %s%s\n",
 				clock_string,
 				battery_string,
 				volume_string,
 				cputemp_string,
 				fanspeed_string,
-				weather_string,
 				network_string,
 				mail_string);
 			dirty = false;
@@ -306,14 +268,7 @@ cleanup:
 	if (batt_pid > 0) (void)kill(batt_pid, SIGTERM); 
 	if (vol_pid > 0) (void)kill(vol_pid, SIGTERM);
 	if (network_pid > 0) (void)kill(network_pid, SIGTERM);
-	if (weather_loc_valid) close_weather();
 	close_mail(); 
-	if (weather_pfd)
-	{
-		weather_pfd = NULL;
-		(void)close(weather_pipe[0]);
-		(void)close(weather_pipe[1]);
-	}
 	close_fifos();
 
 	return 0;

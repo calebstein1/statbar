@@ -101,20 +101,6 @@ read_config(void)
 		nline = strchr(delim, '\n');
 		if (nline != NULL) *nline = '\0';
 
-		if (strncmp(line, "weather location", strlen("weather location")) == 0)
-		{
-			weather_location = get_weather_location_ptr();
-			if (weather_loc_valid && *weather_location != NULL) close_weather();
-			delim++;
-			while (*delim == ' ') delim++;
-			*weather_location = strdup(delim);
-			if (*weather_location == NULL)
-				perror("strdup");
-			else
-				weather_loc_valid = true;
-
-			continue;
-		}
 		if (strncmp(line, "inbox directory", strlen("inbox directory")) == 0)
 		{
 			mail_ptr = get_append_mail_path_ptr();
@@ -162,8 +148,6 @@ open_fifo(int *rdfd, int *wrfd, char **path, const char *pathstr, int wr)
 	uid_t uid;
 	struct passwd *pw;
 
-	(void)puts("Creating FIFO...");
-
 	uid = getuid();
 	pw = getpwuid(uid);
 
@@ -180,6 +164,7 @@ open_fifo(int *rdfd, int *wrfd, char **path, const char *pathstr, int wr)
 
 		return -1;
 	}
+	(void)printf("Creating FIFO %s\n", *path);
 	if (mkfifo(*path, 0600) != 0 && errno != EEXIST)
 	{
 		perror("mkfifo");
