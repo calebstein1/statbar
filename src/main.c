@@ -12,11 +12,8 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
-#include <X11/Xlib.h>
-
 #include "statbar.h"
 
-#define MAX_STATBAR_LEN 128
 #define NFDS 5
 
 enum clocks_e
@@ -70,10 +67,8 @@ install_signal_handlers(void)
 int
 main(void)
 {
-	Display *display;
-	Window root;
-	char statbar_text[MAX_STATBAR_LEN];
 	bool dirty = true;
+	int output_fd;
 	int batt_fd;
 	int vol_fd;
 	int network_fd;
@@ -105,9 +100,16 @@ main(void)
 	ssize_t n;
 
 	(void)setvbuf(stdout, NULL, _IOLBF, 0);
+	output_fd = open_output();
+	printf("Got fd %d\n", output_fd);
+	if (output_fd == -1)
+	{
+		(void)puts("Failed to open output FIFO");
+
+		return -1;
+	}
 	install_signal_handlers();
 
-	statbar_text[0] = '\0';
 	(void)puts("Welcome to statbar");
 
 	/* Init components */
@@ -156,15 +158,6 @@ main(void)
 		get_weather(weather_pipe[1]);
 	}
 	get_mail();
-
-	display = XOpenDisplay(NULL);
-	if (display == NULL)
-	{
-		(void)puts("Failed to get display");
-
-		return -1;
-	}
-	root = DefaultRootWindow(display);
 
 	if (pledge("stdio rpath cpath proc exec", NULL) == -1)
 	{
@@ -295,17 +288,15 @@ main(void)
 
 		if (dirty)
 		{
-			(void)snprintf(statbar_text, MAX_STATBAR_LEN - 1, "%s%s| %s | %s | %s | %s | %s | %s",
-				mail_string,
-				network_string,
-				weather_string,
-				fanspeed_string,
-				cputemp_string,
-				volume_string,
+			(void)dprintf(output_fd, "%s | %s | %s | %s | %s | %s | %s%s\n",
+				clock_string,
 				battery_string,
-				clock_string);
-			(void)XStoreName(display, root, statbar_text);
-			(void)XFlush(display);
+				volume_string,
+				cputemp_string,
+				fanspeed_string,
+				weather_string,
+				network_string,
+				mail_string);
 			dirty = false;
 		}
 	}
@@ -317,14 +308,13 @@ cleanup:
 	if (network_pid > 0) (void)kill(network_pid, SIGTERM);
 	if (weather_loc_valid) close_weather();
 	close_mail(); 
-	(void)XCloseDisplay(display);
 	if (weather_pfd)
 	{
 		weather_pfd = NULL;
 		(void)close(weather_pipe[0]);
 		(void)close(weather_pipe[1]);
 	}
-	close_command_interface();
+	close_fifos();
 
 	return 0;
 }

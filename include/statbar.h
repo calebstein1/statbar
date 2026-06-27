@@ -27,7 +27,8 @@ extern bool weather_loc_valid;
 
 extern void read_config(void);
 extern int open_command_interface(void);
-extern void close_command_interface(void);
+extern int open_output(void);
+extern void close_fifos(void);
 
 /* Clock */
 extern char clock_string[26];

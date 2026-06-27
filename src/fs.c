@@ -9,9 +9,12 @@
 
 #include "statbar.h"
 
-static int fifo_rdfd;
-static int fifo_wrfd;
-static char *fifopath;
+static int cmd_rdfd;
+static int cmd_wrfd;
+static char *cmdpath;
+static int out_rdfd;
+static int out_wrfd;
+static char *outpath;
 
 static int
 mkdir_recursive(char *path)
@@ -153,8 +156,8 @@ read_config(void)
 	(void)fclose(file);
 }
 
-int
-open_command_interface(void)
+static int
+open_fifo(int *rdfd, int *wrfd, char **path, const char *pathstr, int wr)
 {
 	uid_t uid;
 	struct passwd *pw;
@@ -171,46 +174,62 @@ open_command_interface(void)
 		return -1;
 	}
 
-	if (asprintf(&fifopath, "%s/.local/state/statbarcmd", pw->pw_dir) == -1)
+	if (asprintf(path, "%s%s", pw->pw_dir, pathstr) == -1)
 	{
 		perror("asprintf");
 
 		return -1;
 	}
-	if (mkfifo(fifopath, 0600) != 0 && errno != EEXIST)
+	if (mkfifo(*path, 0600) != 0 && errno != EEXIST)
 	{
 		perror("mkfifo");
-		free(fifopath);
+		free(path);
 
 		return -1;
 	}
-	fifo_rdfd = open(fifopath, O_RDONLY | O_NONBLOCK);
-	if (fifo_rdfd == -1)
+	*rdfd = open(*path, O_RDONLY | O_NONBLOCK);
+	if (*rdfd == -1)
 	{
 		perror("open");
-		free(fifopath);
+		free(*path);
 
 		return -1;
 	}
-	fifo_wrfd = open(fifopath, O_WRONLY);
-	if (fifo_wrfd == -1)
+	*wrfd = open(*path, O_WRONLY);
+	if (*wrfd == -1)
 	{
 		perror("open");
-		(void)close(fifo_rdfd);
-		free(fifopath);
+		(void)close(*rdfd);
+		free(*path);
 
 		return -1;
 	}
 
-	return fifo_rdfd;
+	return wr ? *wrfd : *rdfd;
+}
+
+int
+open_command_interface(void)
+{
+	return open_fifo(&cmd_rdfd, &cmd_wrfd, &cmdpath, "/.local/state/statbarcmd", 0);
+}
+
+int
+open_output(void)
+{
+	return open_fifo(&out_rdfd, &out_wrfd, &outpath, "/.local/state/statbarout", 1);
 }
 
 void
-close_command_interface(void)
+close_fifos(void)
 {
-	(void)close(fifo_rdfd);
-	(void)close(fifo_wrfd);
-	(void)remove(fifopath);
-	free(fifopath);
+	(void)close(cmd_rdfd);
+	(void)close(cmd_wrfd);
+	(void)remove(cmdpath);
+	free(cmdpath);
+	(void)close(out_rdfd);
+	(void)close(out_wrfd);
+	(void)remove(outpath);
+	free(outpath);
 }
 
