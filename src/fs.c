@@ -15,6 +15,9 @@ static char *cmdpath;
 static int out_rdfd;
 static int out_wrfd;
 static char *outpath;
+static int timer_rdfd;
+static int timer_wrfd;
+static char *timerpath;
 
 static int
 mkdir_recursive(char *path)
@@ -201,6 +204,12 @@ open_output(void)
 	return open_fifo(&out_rdfd, &out_wrfd, &outpath, "/.local/state/statbarout", 1);
 }
 
+int
+open_timer(void)
+{
+	return open_fifo(&timer_rdfd, &timer_wrfd, &timerpath, "/.local/state/statbartimer", 0);
+}
+
 void
 close_fifos(void)
 {
@@ -212,5 +221,9 @@ close_fifos(void)
 	(void)close(out_wrfd);
 	(void)remove(outpath);
 	free(outpath);
+	(void)close(timer_rdfd);
+	(void)close(timer_wrfd);
+	(void)remove(timerpath);
+	free(timerpath);
 }
 

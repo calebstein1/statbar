@@ -22,6 +22,7 @@
 extern void read_config(void);
 extern int open_command_interface(void);
 extern int open_output(void);
+extern int open_timer(void);
 extern void close_fifos(void);
 
 /* Clock */
@@ -39,6 +40,11 @@ extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespe
 #define VOLUME_STRING_SIZE 12
 
 extern pid_t start_volume_process(int *pipe_fd);
+
+/* Timer */
+#define TIMER_STRING_SIZE 6
+
+extern pid_t start_timer_process(int *pipe_fd, int timerval_fd);
 
 /* Mail */
 extern char mail_string[7];

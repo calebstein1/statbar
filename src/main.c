@@ -14,7 +14,7 @@
 
 #include "statbar.h"
 
-#define NFDS 4
+#define NFDS 5
 
 enum clocks_e
 {
@@ -65,9 +65,12 @@ main(void)
 	int output_fd;
 	int batt_fd;
 	int vol_fd;
+	int timer_fd;
+	int timerval_fd;
 	int network_fd;
 	pid_t batt_pid;
 	pid_t vol_pid;
+	pid_t timer_pid;
 	pid_t network_pid;
 	unsigned char cmd;
 	bool network_open = false;
@@ -81,9 +84,11 @@ main(void)
 	struct pollfd *cmd_pfd = &pfd[0];
 	struct pollfd *batt_pfd = &pfd[1];
 	struct pollfd *vol_pfd = &pfd[2];
-	struct pollfd *network_pfd = &pfd[3];
+	struct pollfd *timer_pfd = &pfd[3];
+	struct pollfd *network_pfd = &pfd[4];
 	char battery_string[BATTERY_STRING_SIZE];
 	char volume_string[VOLUME_STRING_SIZE];
+	char timer_string[TIMER_STRING_SIZE];
 	char network_string[NETWORK_STRING_SIZE];
 	int i;
 	ssize_t n;
@@ -104,10 +109,18 @@ main(void)
 	read_config();
 	(void)clock_gettime(CLOCK_BOOTTIME, &now);
 	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
+	timerval_fd = open_timer();
+	if (timer_fd == -1)
+	{
+		(void)puts("Failed to open timer FIFO");
+
+		return -1;
+	}
 
 	get_clock();
 	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
 	vol_pid = start_volume_process(&vol_fd);
+	timer_pid = start_timer_process(&timer_fd, timerval_fd);
 	network_pid = start_network_process(&network_fd);
 
 	cmd_pfd->fd = open_command_interface();
@@ -121,6 +134,11 @@ main(void)
 	{
 		vol_pfd->fd = vol_fd;
 		vol_pfd->events = POLLIN;
+	}
+	if (timer_pid > 0)
+	{
+		timer_pfd->fd = timer_fd;
+		timer_pfd->events = POLLIN;
 	}
 	if (network_pid > 0)
 	{
@@ -189,6 +207,11 @@ main(void)
 				n = read(vol_pfd->fd, volume_string, VOLUME_STRING_SIZE);
 				if (n > 0) volume_string[n] = '\0';
 			}
+			if (timer_pfd->revents & POLLIN)
+			{
+				n = read(timer_pfd->fd, timer_string, TIMER_STRING_SIZE);
+				if (n > 0) timer_string[n] = '\0';
+			}
 			if (network_pfd->revents & POLLIN)
 			{
 				n = read(network_pfd->fd, network_string, NETWORK_STRING_SIZE);
@@ -225,10 +248,11 @@ main(void)
 
 		if (dirty)
 		{
-			(void)dprintf(output_fd, "%s | %s | %s | %s%s\n",
+			(void)dprintf(output_fd, "%s | %s | %s | %s | %s%s\n",
 				clock_string,
 				battery_string,
 				volume_string,
+				timer_string,
 				network_string,
 				mail_string);
 			dirty = false;
@@ -239,6 +263,7 @@ cleanup:
 	(void)puts("Closing statbar");
 	if (batt_pid > 0) (void)kill(batt_pid, SIGTERM); 
 	if (vol_pid > 0) (void)kill(vol_pid, SIGTERM);
+	if (timer_pid > 0) (void)kill(timer_pid, SIGTERM);
 	if (network_pid > 0) (void)kill(network_pid, SIGTERM);
 	close_mail(); 
 	close_fifos();
