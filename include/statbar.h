@@ -15,6 +15,7 @@
 #define BATTLOW "\uf243"
 #define BATTAC "\uf492"
 #define UNKNOWN "\ueb32"
+#define TIMER "\uf520"
 #define WIFI "\uf1eb"
 #define ETHERNET "\uef09"
 
@@ -42,7 +43,7 @@ extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespe
 extern pid_t start_volume_process(int *pipe_fd);
 
 /* Timer */
-#define TIMER_STRING_SIZE 6
+#define TIMER_STRING_SIZE 12
 
 extern pid_t start_timer_process(int *pipe_fd, int timerval_fd);
 

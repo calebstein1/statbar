@@ -77,7 +77,7 @@ start_timer_process(int *pipe_fd, int timerval_fd)
 		_exit(1);
 	}
 
-	(void)dprintf(timer_pipe[1], "00:00");
+	(void)dprintf(timer_pipe[1], "%s  00:00", TIMER);
 	while(!should_quit)
 	{
 		if (poll(&pfd, 1, INFTIM) > 0)
@@ -133,13 +133,15 @@ start_timer_process(int *pipe_fd, int timerval_fd)
 			timespecsub(&init, &elapsed, &display);
 			if (display.tv_sec == 0)
 			{
-				(void)dprintf(timer_pipe[1], "00:00");
+				(void)dprintf(timer_pipe[1], "%s  00:00", TIMER);
 
 				break;
 			}
 			else
 			{
-				(void)dprintf(timer_pipe[1], "%02jd:%02jd", (intmax_t)display.tv_sec / 60, (intmax_t)display.tv_sec % 60);
+				(void)dprintf(timer_pipe[1], "%s  %02jd:%02jd", TIMER,
+						(intmax_t)display.tv_sec / 60,
+						(intmax_t)display.tv_sec % 60);
 			}
 
 			if (poll(&pfd, 1, 1000) > 0) break;
