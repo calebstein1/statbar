@@ -62,7 +62,7 @@ signal_handler(int sig)
 }
 
 pid_t
-start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout)
+start_privileged_battery_process(int *pipe_fd)
 {
 	pid_t pid;
 	int batt_pipe[2];
@@ -96,7 +96,7 @@ start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout)
 	while(!should_quit)
 	{
 		get_battery(batt_pipe[1]);
-		(void)nanosleep(timeout, NULL);
+		(void)sleep(10);
 
 		if (getppid() == 1) break;
 	}
