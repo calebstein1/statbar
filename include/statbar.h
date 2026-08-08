@@ -27,15 +27,14 @@ extern int open_timer(void);
 extern void close_fifos(void);
 
 /* Clock */
-extern char clock_string[26];
+#define CLOCK_STRING_SIZE 23
 
-extern void get_clock(void);
-extern void normalize_clock_interval(const struct timespec *now, struct timespec *next);
+extern pid_t start_clock_process(int *pipe_fd);
 
 /* Battery */
 #define BATTERY_STRING_SIZE 12
 
-extern pid_t start_privileged_battery_process(int *pipe_fd, const struct timespec *timeout);
+extern pid_t start_privileged_battery_process(int *pipe_fd);
 
 /* Volume */
 #define VOLUME_STRING_SIZE 12

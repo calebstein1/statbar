@@ -8,19 +8,12 @@
 #include <signal.h>
 #include <unistd.h>
 #include <sys/stat.h>
-#include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
 #include "statbar.h"
 
-#define NFDS 5
-
-enum clocks_e
-{
-	CLOCK_CLOCK,
-	CLOCKS_COUNT
-};
+#define NFDS 6
 
 static volatile sig_atomic_t should_quit = 0;
 static int reload_mail = 0;
@@ -63,33 +56,31 @@ main(void)
 {
 	bool dirty = true;
 	int output_fd;
+	int clock_fd;
 	int batt_fd;
 	int vol_fd;
 	int timer_fd;
 	int timerval_fd;
 	int network_fd;
+	pid_t clock_pid;
 	pid_t batt_pid;
 	pid_t vol_pid;
 	pid_t timer_pid;
 	pid_t network_pid;
 	unsigned char cmd;
 	bool network_open = false;
-	struct timespec now;
-	struct timespec clocks[CLOCKS_COUNT];
-	struct timespec *next_event;
-	struct timespec next_interval;
-	struct timespec clock_interval = { .tv_sec = 60 };
-	struct timespec battery_interval = { .tv_sec = 10 };
 	struct pollfd pfd[NFDS];
 	struct pollfd *cmd_pfd = &pfd[0];
-	struct pollfd *batt_pfd = &pfd[1];
-	struct pollfd *vol_pfd = &pfd[2];
-	struct pollfd *timer_pfd = &pfd[3];
-	struct pollfd *network_pfd = &pfd[4];
-	char battery_string[BATTERY_STRING_SIZE];
-	char volume_string[VOLUME_STRING_SIZE];
-	char timer_string[TIMER_STRING_SIZE];
-	char network_string[NETWORK_STRING_SIZE];
+	struct pollfd *clock_pfd = &pfd[1];
+	struct pollfd *batt_pfd = &pfd[2];
+	struct pollfd *vol_pfd = &pfd[3];
+	struct pollfd *timer_pfd = &pfd[4];
+	struct pollfd *network_pfd = &pfd[5];
+	char clock_string[CLOCK_STRING_SIZE + 1];
+	char battery_string[BATTERY_STRING_SIZE + 1];
+	char volume_string[VOLUME_STRING_SIZE + 1];
+	char timer_string[TIMER_STRING_SIZE + 1];
+	char network_string[NETWORK_STRING_SIZE + 1];
 	int i;
 	ssize_t n;
 
@@ -107,24 +98,27 @@ main(void)
 	/* Init components */
 	(void)puts("Reading config...");
 	read_config();
-	(void)clock_gettime(CLOCK_BOOTTIME, &now);
-	normalize_clock_interval(&now, &clocks[CLOCK_CLOCK]);
 	timerval_fd = open_timer();
-	if (timer_fd == -1)
+	if (timerval_fd == -1)
 	{
 		(void)puts("Failed to open timer FIFO");
 
 		return -1;
 	}
 
-	get_clock();
-	batt_pid = start_privileged_battery_process(&batt_fd, &battery_interval);
+	clock_pid = start_clock_process(&clock_fd);
+	batt_pid = start_privileged_battery_process(&batt_fd);
 	vol_pid = start_volume_process(&vol_fd);
 	timer_pid = start_timer_process(&timer_fd, timerval_fd);
 	network_pid = start_network_process(&network_fd);
 
 	cmd_pfd->fd = open_command_interface();
 	cmd_pfd->events = POLLIN;
+	if (clock_pid > 0)
+	{
+		clock_pfd->fd = clock_fd;
+		clock_pfd->events = POLLIN;
+	}
 	if (batt_pid > 0)
 	{
 		batt_pfd->fd = batt_fd;
@@ -155,31 +149,7 @@ main(void)
 	}
 	while (!should_quit)
 	{
-		(void)clock_gettime(CLOCK_BOOTTIME, &now);
-		next_event = NULL;
-		for (i = 0; i < CLOCKS_COUNT; i++)
-		{
-			if (next_event == NULL)
-			{
-				next_event = &clocks[i];
-			}
-			else
-			{
-				if (timespeccmp(next_event, &clocks[i], >))
-					next_event = &clocks[i];
-			}
-		}
-		if (timespeccmp(&now, next_event, >=))
-		{
-			next_interval.tv_sec = 0;
-			next_interval.tv_nsec = 0;
-		}
-		else
-		{
-			timespecsub(next_event, &now, &next_interval);
-		}
-
-		if (ppoll(pfd, NFDS, &next_interval, NULL) > 0)
+		if (poll(pfd, NFDS, INFTIM) > 0)
 		{
 			if (cmd_pfd->revents & POLLIN)
 			{
@@ -196,6 +166,11 @@ main(void)
 						reload_battery = 1;
 						break;
 				}
+			}
+			if (clock_pfd->revents & POLLIN)
+			{
+				n = read(clock_pfd->fd, clock_string, CLOCK_STRING_SIZE);
+				if (n > 0) clock_string[n] = '\0';
 			}
 			if (batt_pfd->revents & POLLIN)
 			{
@@ -220,7 +195,6 @@ main(void)
 
 			dirty = true;
 		}
-		(void)clock_gettime(CLOCK_BOOTTIME, &now);
 
 		/* Mail */
 		if (reload_mail)
@@ -230,16 +204,6 @@ main(void)
 			dirty = true;
 		}
 
-		/* Clock */
-		if (timespeccmp(&now, &clocks[CLOCK_CLOCK], >=))
-		{
-			get_clock();
-			dirty = true;
-			while (timespeccmp(&now, &clocks[CLOCK_CLOCK], >=))
-				timespecadd(&clocks[CLOCK_CLOCK], &clock_interval, &clocks[CLOCK_CLOCK]);
-		}
-
-		/* Battery */
 		if (reload_battery)
 		{
 			reload_battery = 0;
@@ -261,6 +225,7 @@ main(void)
 
 cleanup:
 	(void)puts("Closing statbar");
+	if (clock_pid > 0) (void)kill(clock_pid, SIGTERM);
 	if (batt_pid > 0) (void)kill(batt_pid, SIGTERM); 
 	if (vol_pid > 0) (void)kill(vol_pid, SIGTERM);
 	if (timer_pid > 0) (void)kill(timer_pid, SIGTERM);
