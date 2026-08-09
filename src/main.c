@@ -16,6 +16,7 @@
 #define NFDS 6
 
 static volatile sig_atomic_t should_quit = 0;
+static int renormalize_clock = 0;
 static int reload_mail = 0;
 static int reload_battery = 0;
 
@@ -157,6 +158,10 @@ main(void)
 				(void)printf("Got command 0x%02x: ", cmd);
 				switch (cmd)
 				{
+					case 0x02:
+						(void)puts("renormalizing clock interval");
+						renormalize_clock = 1;
+						break;
 					case 0x03:
 						(void)puts("reloading mail");
 						reload_mail = 1;
@@ -194,6 +199,12 @@ main(void)
 			}
 
 			dirty = true;
+		}
+
+		if (renormalize_clock)
+		{
+			renormalize_clock = 0;
+			(void)kill(clock_pid, SIGUSR1);
 		}
 
 		/* Mail */

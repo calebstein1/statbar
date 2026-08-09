@@ -6,6 +6,7 @@
 #include "statbar.h"
 
 static volatile sig_atomic_t should_quit = 0;
+static volatile sig_atomic_t renormalize = 0;
 
 static void
 get_clock(char *clock_string)
@@ -45,6 +46,7 @@ static void
 signal_handler(int sig)
 {
 	if (sig == SIGTERM || sig == SIGINT) should_quit = 1;
+	if (sig == SIGUSR1) renormalize = 1;
 }
 
 pid_t
@@ -78,6 +80,7 @@ start_clock_process(int *pipe_fd)
 
 	(void)signal(SIGTERM, signal_handler);
 	(void)signal(SIGINT, signal_handler);
+	(void)signal(SIGUSR1, signal_handler);
 
 	if (pledge("stdio", NULL) == -1)
 	{
@@ -92,6 +95,11 @@ start_clock_process(int *pipe_fd)
 
 	while (!should_quit)
 	{
+		if (renormalize)
+		{
+			normalize_clock_interval(&interval);
+			renormalize = 0;
+		}
 		get_clock(clock_string);
 		(void)dprintf(clock_pipe[1], "%s", clock_string);
 

@@ -24,6 +24,7 @@ if [ -z "$1" ]; then
 fi
 
 case "$1" in
+	renormalize-clock) CMDBYTE="\x02" ;;
 	reload-mail) CMDBYTE="\x03" ;;
 	reload-battery) CMDBYTE="\x04" ;;
 	help)
