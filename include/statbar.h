@@ -47,11 +47,10 @@ extern pid_t start_volume_process(int *pipe_fd);
 extern pid_t start_timer_process(int *pipe_fd, int timerval_fd);
 
 /* Mail */
-extern char mail_string[7];
+#define MAIL_STRING_SIZE 8
 
-extern void get_mail(void);
+extern pid_t start_mail_process(int *pipe_fd);
 extern char **get_append_mail_path_ptr(void);
-extern void close_mail(void);
 
 /* Network */
 #define NETWORK_STRING_SIZE 8

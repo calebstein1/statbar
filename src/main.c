@@ -13,12 +13,9 @@
 
 #include "statbar.h"
 
-#define NFDS 6
+#define NFDS 7
 
 static volatile sig_atomic_t should_quit = 0;
-static int renormalize_clock = 0;
-static int reload_mail = 0;
-static int reload_battery = 0;
 
 void
 sig_handler(int sig)
@@ -55,7 +52,6 @@ install_signal_handlers(void)
 int
 main(void)
 {
-	bool dirty = true;
 	int output_fd;
 	int clock_fd;
 	int batt_fd;
@@ -63,13 +59,14 @@ main(void)
 	int timer_fd;
 	int timerval_fd;
 	int network_fd;
+	int mail_fd;
 	pid_t clock_pid;
 	pid_t batt_pid;
 	pid_t vol_pid;
 	pid_t timer_pid;
 	pid_t network_pid;
+	pid_t mail_pid;
 	unsigned char cmd;
-	bool network_open = false;
 	struct pollfd pfd[NFDS];
 	struct pollfd *cmd_pfd = &pfd[0];
 	struct pollfd *clock_pfd = &pfd[1];
@@ -77,11 +74,16 @@ main(void)
 	struct pollfd *vol_pfd = &pfd[3];
 	struct pollfd *timer_pfd = &pfd[4];
 	struct pollfd *network_pfd = &pfd[5];
+	struct pollfd *mail_pfd = &pfd[6];
 	char clock_string[CLOCK_STRING_SIZE + 1];
 	char battery_string[BATTERY_STRING_SIZE + 1];
 	char volume_string[VOLUME_STRING_SIZE + 1];
 	char timer_string[TIMER_STRING_SIZE + 1];
 	char network_string[NETWORK_STRING_SIZE + 1];
+	char mail_string[MAIL_STRING_SIZE + 1];
+	int renormalize_clock = 0;
+	int reload_mail = 0;
+	int reload_battery = 0;
 	int i;
 	ssize_t n;
 
@@ -112,6 +114,7 @@ main(void)
 	vol_pid = start_volume_process(&vol_fd);
 	timer_pid = start_timer_process(&timer_fd, timerval_fd);
 	network_pid = start_network_process(&network_fd);
+	mail_pid = start_mail_process(&mail_fd);
 
 	cmd_pfd->fd = open_command_interface();
 	cmd_pfd->events = POLLIN;
@@ -140,7 +143,11 @@ main(void)
 		network_pfd->fd = network_fd;
 		network_pfd->events = POLLIN;
 	}
-	get_mail();
+	if (mail_pid > 0)
+	{
+		mail_pfd->fd = mail_fd;
+		mail_pfd->events = POLLIN;
+	}
 
 	if (pledge("stdio rpath cpath proc", NULL) == -1)
 	{
@@ -197,8 +204,11 @@ main(void)
 				n = read(network_pfd->fd, network_string, NETWORK_STRING_SIZE);
 				if (n > 0) network_string[n] = '\0';
 			}
-
-			dirty = true;
+			if (mail_pfd->revents & POLLIN)
+			{
+				n = read(mail_pfd->fd, mail_string, MAIL_STRING_SIZE);
+				if (n > 0) mail_string[n] = '\0';
+			}
 		}
 
 		if (renormalize_clock)
@@ -211,8 +221,7 @@ main(void)
 		if (reload_mail)
 		{
 			reload_mail = 0;
-			get_mail();
-			dirty = true;
+			(void)kill(mail_pid, SIGUSR1);
 		}
 
 		if (reload_battery)
@@ -221,17 +230,13 @@ main(void)
 			(void)kill(batt_pid, SIGUSR1);
 		}
 
-		if (dirty)
-		{
-			(void)dprintf(output_fd, "%s | %s | %s | %s | %s%s\n",
-				clock_string,
-				battery_string,
-				volume_string,
-				timer_string,
-				network_string,
-				mail_string);
-			dirty = false;
-		}
+		(void)dprintf(output_fd, "%s | %s | %s | %s | %s%s\n",
+			clock_string,
+			battery_string,
+			volume_string,
+			timer_string,
+			network_string,
+			mail_string);
 	}
 
 cleanup:
@@ -241,7 +246,7 @@ cleanup:
 	if (vol_pid > 0) (void)kill(vol_pid, SIGTERM);
 	if (timer_pid > 0) (void)kill(timer_pid, SIGTERM);
 	if (network_pid > 0) (void)kill(network_pid, SIGTERM);
-	close_mail(); 
+	if (mail_pid > 0) (void)kill(mail_pid, SIGTERM);
 	close_fifos();
 
 	return 0;
