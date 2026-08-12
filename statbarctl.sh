@@ -8,6 +8,7 @@ show_help()
 	echo "\nstatbarctl is used to control aspects of a running statbar instance"
 	echo "statbar must be running for this program to be useful"
 	echo "\nUsage:"
+	echo "\tstatbarctl renormalize-clock: reset the clock interval to the next whole minute"
 	echo "\tstatbarctl reload-mail: refresh the mail module"
 	echo "\tstatbarctl reload-battery: refresh the battery module"
 	echo "\tstatbarctl help: show this message"
