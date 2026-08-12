@@ -2,8 +2,8 @@
 #include <string.h>
 
 #include <fcntl.h>
-#include <poll.h>
 #include <pwd.h>
+#include <signal.h>
 #include <unistd.h>
 #include <sys/stat.h>
 
@@ -18,6 +18,7 @@ static char *outpath;
 static int timer_rdfd;
 static int timer_wrfd;
 static char *timerpath;
+static sig_atomic_t should_quit = 0;
 
 static int
 mkdir_recursive(char *path)
@@ -211,19 +212,52 @@ open_timer(void)
 }
 
 void
-close_fifos(void)
+close_fifos(int delete)
 {
 	(void)close(cmd_rdfd);
 	(void)close(cmd_wrfd);
-	(void)remove(cmdpath);
+	if (delete) (void)remove(cmdpath);
 	free(cmdpath);
 	(void)close(out_rdfd);
 	(void)close(out_wrfd);
-	(void)remove(outpath);
+	if (delete) (void)remove(outpath);
 	free(outpath);
 	(void)close(timer_rdfd);
 	(void)close(timer_wrfd);
-	(void)remove(timerpath);
+	if (delete) (void)remove(timerpath);
 	free(timerpath);
+}
+
+static void
+signal_handler(int sig)
+{
+	if (sig == SIGTERM || sig == SIGINT) should_quit = 1;
+}
+
+pid_t
+start_fifo_assistant(void)
+{
+	pid_t pid = fork();
+
+	if (pid) return pid;
+
+	setproctitle("fifo assistant");
+	(void)puts("Started FIFO assistant");
+
+	(void)signal(SIGTERM, signal_handler);
+	(void)signal(SIGINT, signal_handler);
+
+	if (pledge("stdio rpath cpath", NULL) == -1)
+	{
+		perror("pledge");
+
+		_exit(1);
+	}
+
+	while (!should_quit) (void)pause();
+	(void)puts("Closing FIFO assistant");
+	close_fifos(1);
+
+	_exit(0);
 }
 

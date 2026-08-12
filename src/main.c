@@ -60,6 +60,7 @@ main(void)
 	int timerval_fd;
 	int network_fd;
 	int mail_fd;
+	pid_t fifo_pid;
 	pid_t clock_pid;
 	pid_t batt_pid;
 	pid_t vol_pid;
@@ -149,7 +150,8 @@ main(void)
 		mail_pfd->events = POLLIN;
 	}
 
-	if (pledge("stdio rpath cpath proc", NULL) == -1)
+	fifo_pid = start_fifo_assistant();
+	if (pledge("stdio proc", NULL) == -1)
 	{
 		perror("pledge");
 
@@ -247,7 +249,8 @@ cleanup:
 	if (timer_pid > 0) (void)kill(timer_pid, SIGTERM);
 	if (network_pid > 0) (void)kill(network_pid, SIGTERM);
 	if (mail_pid > 0) (void)kill(mail_pid, SIGTERM);
-	close_fifos();
+	if (fifo_pid > 0) (void)kill(fifo_pid, SIGTERM);
+	close_fifos(0);
 
 	return 0;
 }

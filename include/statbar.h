@@ -24,7 +24,8 @@ extern void read_config(void);
 extern int open_command_interface(void);
 extern int open_output(void);
 extern int open_timer(void);
-extern void close_fifos(void);
+extern void close_fifos(int delete);
+extern pid_t start_fifo_assistant(void);
 
 /* Clock */
 #define CLOCK_STRING_SIZE 23
